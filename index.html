@@ -1950,7 +1950,7 @@ function setTab(name,save=true){
 }
 window.PrepTabs = {set:setTab, current:curTab};
 // Today hands its topic to Yap as a one-off question.
-window.PrepYap = {ask(q){ setTab("yap"); showQ({id:q.id, cat:"today", lvl:"m", t:q.t}); $("yapApp").scrollIntoView({behavior:"auto",block:"start"}); }};
+window.PrepYap = {ask(q){ setTab("yap"); Y.secs=60; segY($("ySecs"),SECS,"secs"); showQ({id:q.id, cat:"today", lvl:"m", t:q.t}); $("yapApp").scrollIntoView({behavior:"auto",block:"start"}); }};
 document.addEventListener("app:leave",()=>{
   if($("yapApp").hidden) return;
   clearInterval(timer); Y.running=false; Y.phase="idle"; stopRec(true); stopAudioNow(); hide("yStage");

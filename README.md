@@ -1,10 +1,12 @@
 # Placement Prep One-Stop
 
-Speaking practice in a single static page: no backend, no database, no login. It has three tabs at the top. It always opens in the light theme; the 🌙 Dark button in the header switches to dark, and the page remembers your choice on that device.
+Speaking practice and prep tools in a single static page: no backend, no database, no login. It has five tabs at the top. It always opens in the light theme; the 🌙 Dark button in the header switches to dark, and the page remembers your choice on that device.
 
 - **Today:** one group-discussion topic a day for students of every branch, with a two-minute brief.
 - **GD Room:** group discussion practice for MBA placements, with optional Gemini feedback.
 - **Yap: daily speaking** (opens by default): speaking practice for MBA placement interviews, scored entirely in the browser. No AI and no key. If you switch to GD Room, the page remembers that on your device.
+- **Review:** upload a deck or resume as a PDF and get rubric scores, a fact and number check, and fixes for each page (needs a key).
+- **Visual notes:** turn a GD topic, your notes or a PDF into a one-page SVG visual such as a mind map or timeline (needs a key).
 
 ## Today: a GD topic a day
 
@@ -126,3 +128,24 @@ python3 -m http.server 8000
 - Chrome or Edge on desktop gives the best experience. Safari works. Firefox works only with a Gemini key, since it has no Web Speech.
 - On the Gemini API free tier, Google may use prompts and audio to improve its products. Enable billing on the key's project if you don't want that. The Google AI Pro monthly Cloud credit can cover it.
 - If the default model is retired or rate-limited, pick another in **AI settings**. The list is pulled live from your key.
+
+## Review: decks and resumes
+
+- **Upload a PDF** of a deck or resume (up to 14 MB). Export it as a PDF first; the page does no file conversion. The PDF goes straight from the browser to the AI picked in AI settings: Claude reads it as a document, Gemini as inline data. Both see the text and the page images.
+- **Audience:** a deck can be reviewed for a case competition, a placement or class talk, a startup pitch or a project review; a resume for campus placement, an internship or higher studies. The audience changes what the reviewer looks for and how the criteria are weighted.
+- **Scores:** five criteria out of 10 with a reason each (for decks: structure, clarity, visual design, storytelling, audience fit; for resumes: impact, relevance, clarity and layout, language, consistency). The overall score is the weighted average, computed in the page so the weights are applied the same way every time.
+- **Facts and numbers to check:** maths errors, numbers that differ between slides, unsupported claims and facts that look outdated, each with the slide, the claim, the problem and a fix.
+- **Fix these first** (the three changes that would help most) and **slide by slide** fixes.
+- **Print or save as PDF** prints only the review. The last six reviews (not the files) are kept in this browser under *Recent reviews*.
+
+## Visual notes
+
+- **Make it from** today's GD topic (with its brief), your own notes or a PDF. *Make a mind map of it* on the Today tab opens this with the day's topic.
+- **Kinds:** mind map, for vs against, timeline, flowchart, one-page summary, or let the AI pick.
+- The AI writes the SVG. Before it's shown, the page parses it and keeps only an allow-list of drawing elements, removing scripts, styles, images, links, event handlers and outside references. If the SVG doesn't parse, it asks once more.
+- **Download** as SVG or as a 2× PNG. **Want changes?** sends the current drawing back with your request; each change is a new AI call. The last visual is kept in this browser.
+
+## Usage meter
+
+- AI settings shows the calls, tokens and estimated Claude cost counted in this browser, from the token usage each AI reply reports, and the header shows a running total. Claude costs use Anthropic's list prices (including cache reads and writes and web searches); Gemini calls show tokens only.
+- **Pause AI at…** sets an optional dollar limit: once the counted Claude cost reaches it, every AI feature on the page stops calling until you raise the limit or reset the meter. It's a convenience, not a billing control, so set real limits in the Claude Console or Google Cloud.

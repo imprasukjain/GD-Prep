@@ -156,7 +156,7 @@ footer{margin-top:44px; color:var(--muted); font-size:13px; max-width:70ch}
 .theme-btn{white-space:nowrap}
 .tabs button{font-weight:600}
 .tabs button[aria-pressed="true"]{background:var(--ink); color:var(--bg)}
-#gdApp[hidden],#yapApp[hidden],#todayApp[hidden]{display:none}
+#gdApp[hidden],#yapApp[hidden],#todayApp[hidden],#reviewApp[hidden],#vizApp[hidden]{display:none}
 
 /* yap */
 .yap-intro{margin:0 0 18px; color:var(--muted); max-width:70ch}
@@ -204,6 +204,35 @@ footer{margin-top:44px; color:var(--muted); font-size:13px; max-width:70ch}
 .sources li{margin:4px 0}
 .sources a{color:var(--brass-ink)}
 #todayApp [hidden]{display:none !important}
+#reviewApp [hidden],#vizApp [hidden]{display:none !important}
+.usage-chip{font-weight:500; font-size:13px; color:var(--muted); margin-left:6px}
+.usage-chip.over{color:var(--alert)}
+.usage{border-top:1px solid var(--line); padding-top:12px; margin-top:4px; display:grid; gap:8px}
+.usage .model-row .field{flex:1; min-width:170px}
+.form-col{display:grid; gap:10px; align-content:start; min-width:0}
+.lbl{font-size:14px; font-weight:600; color:var(--muted)}
+.drop{position:relative; display:grid; gap:4px; justify-items:center; text-align:center; border:2px dashed var(--line); border-radius:14px; padding:22px 16px; background:var(--surface); cursor:pointer; margin-top:4px}
+.drop:hover,.drop.over{border-color:var(--brass)}
+.drop:focus-within{outline:3px solid var(--brass); outline-offset:2px}
+.drop input{position:absolute; width:1px; height:1px; opacity:0; pointer-events:none}
+.drop-t{font-weight:600; word-break:break-word}
+.drop-s{font-size:13px; color:var(--muted)}
+.out{min-width:0}
+.out h4{font-family:"Bricolage Grotesque",sans-serif; font-size:18px; margin:22px 0 8px}
+.issues{list-style:none; padding:0; margin:0; display:grid; gap:10px}
+.issues li{background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:10px 14px; font-size:15px; display:grid; gap:4px}
+.issues .claim{font-style:italic}
+.issues .note,.pfix .note{color:var(--muted); font-size:14px}
+.pfix{margin:12px 0}
+.pfix ul{margin:4px 0 0; padding-left:18px; font-size:15px}
+.recent{display:flex; flex-wrap:wrap; gap:8px; margin-top:6px}
+.recent button{border:1.5px solid var(--line); background:var(--surface); padding:6px 12px; border-radius:999px; font-size:13.5px; text-align:left}
+#vFig{background:#fff; border:1px solid var(--line); border-radius:14px; padding:8px; margin-top:12px}
+#vFig svg{display:block; width:100%; height:auto}
+@media print{
+  body.print-review header.top, body.print-review .settings, body.print-review #rForm, body.print-review footer, body.print-review .no-print, body.print-review .yap-intro{display:none !important}
+  body.print-review .room{display:block}
+}
 </style>
 </head>
 <body>
@@ -215,13 +244,15 @@ footer{margin-top:44px; color:var(--muted); font-size:13px; max-width:70ch}
         <button type="button" id="tabToday" aria-pressed="false">Today</button>
         <button type="button" id="tabGd" aria-pressed="false">GD Room</button>
         <button type="button" id="tabYap" aria-pressed="true">Yap: daily speaking</button>
+        <button type="button" id="tabReview" aria-pressed="false">Review</button>
+        <button type="button" id="tabViz" aria-pressed="false">Visual notes</button>
       </div>
       <button class="btn ghost small theme-btn" id="themeBtn" type="button" aria-pressed="false">🌙 Dark</button>
     </div>
   </header>
 
   <details class="settings" id="settings">
-    <summary><span>AI settings <span class="key-state" id="keyState"></span><span class="key-why">optional: GD panel feedback and Yap answer checks, with Gemini or Claude</span></span></summary>
+    <summary><span>AI settings <span class="key-state" id="keyState"></span><span class="usage-chip" id="usageChip"></span><span class="key-why">optional: GD panel feedback and Yap answer checks, with Gemini or Claude</span></span></summary>
     <div class="set-body">
       <label id="provLbl">Provider</label>
       <div class="seg" id="provSeg" role="group" aria-labelledby="provLbl"><button type="button" data-p="gemini">Gemini</button><button type="button" data-p="claude">Claude</button></div>
@@ -236,6 +267,12 @@ footer{margin-top:44px; color:var(--muted); font-size:13px; max-width:70ch}
       </div>
       <div class="actions"><button class="btn small" id="saveKey" type="button">Save and connect</button><button class="btn ghost small" id="clearKey" type="button">Forget key</button></div>
       <p class="hint" id="setMsg"></p>
+      <div class="usage">
+        <label for="usageLimit">Usage on this device</label>
+        <p class="hint" id="usageSum" aria-live="polite"></p>
+        <div class="model-row"><input class="field" id="usageLimit" type="number" min="0" step="0.5" inputmode="decimal" placeholder="Pause AI at… (US$, optional)" aria-label="Spending limit in US dollars"><button class="btn ghost small" id="usageSave" type="button">Set limit</button><button class="btn ghost small" id="usageReset" type="button">Reset meter</button></div>
+        <p class="hint">Counted in this browser from what each AI reply reports. Claude costs are estimates from Anthropic’s list prices; Gemini shows tokens only, since its free tier costs nothing, so the limit counts Claude spending. It only pauses this page, so also set a spend limit in the Claude Console or Google Cloud.</p>
+      </div>
     </div>
   </details>
 
@@ -252,6 +289,7 @@ footer{margin-top:44px; color:var(--muted); font-size:13px; max-width:70ch}
           <button class="btn brass" id="tSpeak" type="button">Speak on it for 60 s</button>
           <button class="btn ghost" id="tGd" type="button">Take it to the GD Room</button>
           <button class="btn ghost small" id="tShare" type="button">Share today’s topic</button>
+          <button class="btn ghost small" id="tMap" type="button">Make a mind map of it</button>
         </div>
         <p class="hint" id="tMsg" aria-live="polite"></p>
         <p class="hint" id="tStreak"></p>
@@ -277,6 +315,55 @@ footer{margin-top:44px; color:var(--muted); font-size:13px; max-width:70ch}
     </section>
 
     <footer>The daily topic and its brief are built into this page, so they work without a key or an account. “Fresh from the news” sends a search request from your browser to the AI provider you picked (Anthropic for Claude, Google for Gemini); check the sources it lists before you quote a fact in a GD. Nothing is sent to this site.</footer>
+  </div>
+
+  <div id="reviewApp" hidden>
+    <p class="yap-intro">Get your deck or resume reviewed the way a panel would see it. Upload it as a PDF and your AI scores it against a rubric for your audience, checks its facts and numbers, and gives you fixes for every page. Export it as a PDF first: File › Export in PowerPoint, File › Download › PDF in Google Slides or Docs, or Share › Download in Canva.</p>
+    <section class="room">
+      <div class="form-col" id="rForm">
+        <span class="lbl" id="rKindLbl">What are you reviewing?</span>
+        <div class="seg" id="rKind" role="group" aria-labelledby="rKindLbl"></div>
+        <span class="lbl" id="rAudLbl">Who is it for?</span>
+        <div class="seg" id="rAud" role="group" aria-labelledby="rAudLbl"></div>
+        <label class="drop" id="rZone"><input type="file" id="rFile" accept="application/pdf,.pdf"><span class="drop-t" id="rFileName">Choose a PDF, or drop it here</span><span class="drop-s">Up to 14 MB</span></label>
+        <label class="lbl" for="rNote">Anything the reviewer should know? (optional)</label>
+        <input class="field" id="rNote" maxlength="300">
+        <div class="actions"><button class="btn brass" id="rGo" type="button">Review it</button><button class="btn ghost small" id="rStop" type="button" hidden>Stop</button></div>
+        <p class="hint" id="rStatus" aria-live="polite"></p>
+        <div id="rRecentBox" hidden><span class="lbl">Recent reviews on this device</span><div class="recent" id="rRecent"></div></div>
+      </div>
+      <div class="out" id="rOut" aria-live="polite"><p class="status">Your scores, the facts to check and the page-by-page fixes will show here.</p></div>
+    </section>
+    <footer>Your file goes only from this browser to the AI provider you picked in AI settings (Anthropic for Claude, Google for Gemini), with your own key. Nothing is sent to this site. The scores and fixes are kept on this device; the file isn’t. The AI can be wrong, especially about facts, so check what it flags before you change anything.</footer>
+  </div>
+
+  <div id="vizApp" hidden>
+    <p class="yap-intro">Turn a GD topic, your own notes or a PDF into a one-page visual: a mind map, a for-and-against map, a timeline, a flowchart or a summary sheet. It’s a quick way to revise the main points before a GD, an interview or an exam. Needs a Claude or Gemini key in AI settings.</p>
+    <section class="room">
+      <div class="form-col" id="vForm">
+        <span class="lbl" id="vSrcLbl">Make it from</span>
+        <div class="seg" id="vSrc" role="group" aria-labelledby="vSrcLbl"></div>
+        <div id="vTodayBox"><div class="callout"><b>Today’s topic</b><div id="vToday"></div></div></div>
+        <div id="vTextBox" hidden><label class="lbl" for="vText">Your topic or notes</label><textarea id="vText" maxlength="12000" placeholder="Paste class notes or an article, or just type a topic such as “Should India adopt a four-day work week?”"></textarea></div>
+        <div id="vPdfBox" hidden><label class="drop" id="vZone"><input type="file" id="vFile" accept="application/pdf,.pdf"><span class="drop-t" id="vFileName">Choose a PDF, or drop it here</span><span class="drop-s">Up to 14 MB</span></label></div>
+        <label class="lbl" for="vType">Kind of visual</label>
+        <select class="field" id="vType"></select>
+        <div class="actions"><button class="btn brass" id="vGo" type="button">Draw it</button><button class="btn ghost small" id="vStop" type="button" hidden>Stop</button></div>
+        <p class="hint" id="vStatus" aria-live="polite"></p>
+      </div>
+      <div class="out" id="vOut">
+        <p class="status" id="vEmpty">Your visual will show here.</p>
+        <div id="vResult" hidden>
+          <h3 id="vTitle"></h3>
+          <p class="hint" id="vMeta"></p>
+          <div id="vFig"></div>
+          <div class="actions" style="margin-top:12px"><button class="btn small" id="vSvg" type="button">Download SVG</button><button class="btn ghost small" id="vPng" type="button">Download PNG</button></div>
+          <label class="lbl" for="vRefineIn" style="display:block;margin-top:16px">Want changes?</label>
+          <div class="model-row"><input class="field" id="vRefineIn" maxlength="300" placeholder="e.g. make it vertical, fewer boxes, add an example to each point" style="flex:1;min-width:200px"><button class="btn ghost small" id="vRefine" type="button">Change it</button></div>
+        </div>
+      </div>
+    </section>
+    <footer>Your notes or file go only from this browser to the AI provider you picked in AI settings, with your own key. Nothing is sent to this site. The last visual is kept on this device. Each “Change it” is a new AI call.</footer>
   </div>
 
   <div id="gdApp" hidden>
@@ -578,14 +665,58 @@ function aiError(e){
   if(e&&e.code===402) return "Your Claude Console account is out of credits. Add credits in the Console’s billing settings.";
   if(e&&e.code==="refusal") return "Claude declined to answer this one. Try rephrasing, or switch model in AI settings.";
   if(e&&e.code==="bad_json") return `${N} replied in an unexpected format. Retry, or try a different model.`;
+  if(e&&e.code==="limit") return "You’ve reached the spending limit you set in AI settings, so AI calls are paused. Raise the limit or reset the meter there to carry on.";
+  if(e&&e.code==="too_long") return `${N}’s reply was cut off because it ran too long. Try a shorter file or a simpler request.`;
   return `${N} couldn’t respond`+(msg?`: ${msg}`:".")+" Retry in a moment.";
 }
+
+/* ================= usage meter (this browser only) ================= */
+const USAGE_KEY="prep.usage.v1";
+// US$ per million tokens [input, output], Anthropic list prices (Dec 2026). Gemini isn't costed:
+// its free tier costs nothing and paid rates vary by model and prompt length.
+const CLAUDE_PRICES={"claude-fable-5-2":[8,40],"claude-mythos-5-2":[8,40],"claude-fable-5-1":[10,50],"claude-mythos-5-1":[10,50],"claude-fable-5":[10,50],
+  "claude-opus-5-5":[4,20],"claude-opus-5":[5,25],"claude-opus-4-8":[5,25],"claude-opus-4-7":[5,25],"claude-opus-4-6":[5,25],
+  "claude-sonnet-5-5":[2,10],"claude-sonnet-5":[2,10],"claude-sonnet-4-6":[3,15],"claude-haiku-5-5":[0.1,0.5],"claude-haiku-4-5":[1,5]};
+const claudePrice = m => CLAUDE_PRICES[m] || CLAUDE_PRICES[String(m).replace(/-\d{8}$/,"")] || null;
+const num = v => Number.isFinite(+v) && +v>0 ? +v : 0;
+function usageRead(){
+  let u=null; try{ u=JSON.parse(localStorage.getItem(USAGE_KEY)||"null"); }catch{}
+  if(!u||typeof u!=="object"||!u.models||typeof u.models!=="object") u={since:new Date().toISOString(), limit:0, models:{}};
+  u.limit=num(u.limit);
+  return u;
+}
+function usageWrite(u){ try{ localStorage.setItem(USAGE_KEY,JSON.stringify(u)); }catch{} document.dispatchEvent(new CustomEvent("ai:usage")); }
+// t.in and t.out are billed tokens; t.cost is null when the model has no known price.
+function track(provider, model, t){
+  const u=usageRead(), k=provider+"|"+model, m=u.models[k]||(u.models[k]={provider, model, calls:0, in:0, out:0, cost:0, priced:true});
+  m.calls++; m.in+=t.in; m.out+=t.out;
+  if(t.cost==null) m.priced=false; else m.cost+=t.cost;
+  usageWrite(u);
+}
+function trackClaude(model, usage){
+  if(!usage) return;
+  const p=claudePrice(model), inp=num(usage.input_tokens), cw=num(usage.cache_creation_input_tokens), cr=num(usage.cache_read_input_tokens),
+    out=num(usage.output_tokens), searches=num(usage.server_tool_use&&usage.server_tool_use.web_search_requests);
+  track("claude", model, {in:inp+cw+cr, out, cost:p ? (inp*p[0] + cw*p[0]*1.25 + cr*p[0]*0.1 + out*p[1])/1e6 + searches*0.01 : null});
+}
+function trackGemini(model, meta){
+  if(!meta) return;
+  track("gemini", model, {in:num(meta.promptTokenCount), out:num(meta.candidatesTokenCount)+num(meta.thoughtsTokenCount), cost:null});
+}
+function usageTotals(){
+  const u=usageRead(), t={calls:0, in:0, out:0, cost:0, unpriced:0, limit:u.limit, since:u.since};
+  Object.values(u.models).forEach(m=>{ if(!m) return; t.calls+=num(m.calls); t.in+=num(m.in); t.out+=num(m.out); t.cost+=num(m.cost); if(m.priced===false) t.unpriced+=num(m.calls); });
+  return t;
+}
+const overLimit = () => { const t=usageTotals(); return t.limit>0 && t.cost>=t.limit; };
+const guardSpend = () => { if(overLimit()) throw {code:"limit"}; };
 
 async function gemini(parts, signal){
   try{ return await geminiCall(parts, signal); }catch(e){ throw {...e, provider:"gemini"}; }
 }
 async function geminiCall(parts, signal){
   if(!hasP("gemini")) throw {code:"no_key"};
+  guardSpend();
   let res;
   try{
     res = await fetch(`${API}/models/${encodeURIComponent(cfg.models.gemini)}:generateContent`,{
@@ -596,9 +727,11 @@ async function geminiCall(parts, signal){
   }catch(err){ if(err&&err.name==="AbortError") throw {code:"aborted"}; throw {code:"network",message:"network error"}; }
   const data = await res.json().catch(()=>({}));
   if(!res.ok) throw {code:res.status,message:(data.error&&data.error.message)||res.statusText};
+  trackGemini(cfg.models.gemini, data.usageMetadata);
   const cand=(data.candidates||[])[0];
   const text=((cand&&cand.content&&cand.content.parts)||[]).map(p=>p.text||"").join("");
   if(!text) throw {code:"empty",message:(data.promptFeedback&&data.promptFeedback.blockReason)||(cand&&cand.finishReason)||"empty response"};
+  if(cand&&cand.finishReason==="MAX_TOKENS") throw {code:"too_long"};
   try{ return JSON.parse(text.replace(/^\s*```(?:json)?\s*/i,"").replace(/\s*```\s*$/,"")); }
   catch{ throw {code:"bad_json"}; }
 }
@@ -621,23 +754,30 @@ const parseJSON = text => {
   if(a>=0&&b>a){ try{ return JSON.parse(t.slice(a,b+1)); }catch{} }
   throw {code:"bad_json"};
 };
-async function claude(parts, signal){
-  try{ return await claudeCall(parts, signal); }catch(e){ throw {...e, provider:"claude"}; }
+async function claude(parts, signal, opts){
+  try{ return await claudeCall(parts, signal, opts); }catch(e){ throw {...e, provider:"claude"}; }
 }
-async function claudeCall(parts, signal){
+const isPdf = p => p.inline_data && p.inline_data.mime_type==="application/pdf";
+// parts use Gemini's shape: {text} or {inline_data}. A PDF becomes a Claude document block; audio can't go to Claude.
+async function claudeCall(parts, signal, opts={}){
   if(!hasP("claude")) throw {code:"no_key"};
-  if(parts.some(p=>p.inline_data)) throw {code:"no_audio",message:"Claude can’t take audio"};
+  if(parts.some(p=>p.inline_data && !isPdf(p))) throw {code:"no_audio",message:"Claude can’t take audio"};
+  guardSpend();
   let Anthropic; try{ Anthropic=await loadSDK(); }catch{ throw {code:"network",message:"couldn’t load the Claude SDK"}; }
-  const client=claudeClient(Anthropic,cfg.keys.claude);
-  const req={model:cfg.models.claude, max_tokens:16000,
-    messages:[{role:"user",content:parts.map(p=>p.text).join("\n\n")+"\n\nReply with the JSON object only, with no text before or after it."}]};
+  const client=claudeClient(Anthropic,cfg.keys.claude), model=cfg.models.claude;
+  const prompt=parts.filter(p=>typeof p.text==="string").map(p=>p.text).join("\n\n")+"\n\nReply with the JSON object only, with no text before or after it.";
+  const docs=parts.filter(isPdf).map(p=>({type:"document",source:{type:"base64",media_type:"application/pdf",data:p.inline_data.data}}));
+  const req={model, max_tokens:opts.maxTokens||16000, messages:[{role:"user",content:docs.length?[...docs,{type:"text",text:prompt}]:prompt}]};
   let msg;
   try{
-    msg = FALLBACK_MODELS.has(cfg.models.claude)
-      ? await client.beta.messages.create({...req, betas:["server-side-fallback-2026-07-01"], fallbacks:"default"},{signal})
-      : await client.messages.create(req,{signal});
+    // Streamed so that long replies (reviews, drawings) don't hit the SDK's request timeout.
+    msg = await (FALLBACK_MODELS.has(model)
+      ? client.beta.messages.stream({...req, betas:["server-side-fallback-2026-07-01"], fallbacks:"default"},{signal})
+      : client.messages.stream(req,{signal})).finalMessage();
   }catch(err){ throw claudeFail(Anthropic,err); }
+  trackClaude(msg.model||model, msg.usage);
   if(msg.stop_reason==="refusal") throw {code:"refusal"};
+  if(msg.stop_reason==="max_tokens") throw {code:"too_long"};
   const text=msg.content.filter(b=>b.type==="text").map(b=>b.text).join("");
   if(!text) throw {code:"empty",message:msg.stop_reason||"empty response"};
   return parseJSON(text);
@@ -649,8 +789,8 @@ async function listClaudeModels(key){
   catch(err){ throw claudeFail(Anthropic,err); }
   return out;
 }
-const callAI = (id,parts,signal) => id==="claude" ? claude(parts,signal) : gemini(parts,signal);
-const ask = (parts,signal) => { if(!aiReady()) return Promise.reject({code:"no_key"}); return callAI(cfg.provider,parts,signal); };
+const callAI = (id,parts,signal,opts) => id==="claude" ? claude(parts,signal,opts) : gemini(parts,signal);
+const ask = (parts,signal,opts) => { if(!aiReady()) return Promise.reject({code:"no_key"}); return callAI(cfg.provider,parts,signal,opts); };
 
 // Gemini hears the recording and writes it down; whichever model is selected then judges the words.
 async function transcribeWithGemini(b64, signal, withDelivery){
@@ -663,6 +803,7 @@ Return JSON only: {"transcript":"..."${withDelivery?`,"delivery":{"pace":"","ton
 // Coach me: a streamed Claude conversation, whichever provider is selected for scoring.
 async function coachStream(system, messages, onText, signal){
   if(!hasP("claude")) throw {code:"no_key",provider:"claude"};
+  if(overLimit()) throw {code:"limit",provider:"claude"};
   let Anthropic; try{ Anthropic=await loadSDK(); }catch{ throw {code:"network",message:"couldn’t load the Claude SDK",provider:"claude"}; }
   const client=claudeClient(Anthropic,cfg.keys.claude), model=cfg.models.claude;
   const req={model, max_tokens:64000, system, messages};
@@ -672,6 +813,7 @@ async function coachStream(system, messages, onText, signal){
       : client.messages.stream(req,{signal});
     stream.on("text",(delta,snapshot)=>onText(snapshot));
     const msg=await stream.finalMessage();
+    trackClaude(msg.model||model, msg.usage);
     if(msg.stop_reason==="refusal") throw {code:"refusal",provider:"claude"};
     return msg.content.filter(b=>b.type==="text").map(b=>b.text).join("");
   }catch(err){ if(err&&err.provider) throw err; throw {...claudeFail(Anthropic,err), provider:"claude"}; }
@@ -691,6 +833,7 @@ async function newsClaude(prompt, signal){
         ? await client.beta.messages.create({...req, betas:["server-side-fallback-2026-07-01"], fallbacks:"default"},{signal})
         : await client.messages.create(req,{signal});
     }catch(err){ throw claudeFail(Anthropic,err); }
+    trackClaude(msg.model||model, msg.usage);
     for(const b of msg.content) if(b.type==="web_search_tool_result" && Array.isArray(b.content)) b.content.forEach(r=>{ if(r&&r.url) found.push({title:r.title||r.url,url:r.url}); });
     if(msg.stop_reason!=="pause_turn") break;
     messages.push({role:"assistant",content:msg.content});
@@ -712,6 +855,7 @@ async function newsGemini(prompt, signal){
   }catch(err){ if(err&&err.name==="AbortError") throw {code:"aborted"}; throw {code:"network",message:"network error"}; }
   const data=await res.json().catch(()=>({}));
   if(!res.ok) throw {code:res.status,message:(data.error&&data.error.message)||res.statusText};
+  trackGemini(cfg.models.gemini, data.usageMetadata);
   const cand=(data.candidates||[])[0];
   const text=((cand&&cand.content&&cand.content.parts)||[]).map(p=>p.text||"").join("");
   if(!text) throw {code:"empty",message:(cand&&cand.finishReason)||"empty response"};
@@ -722,6 +866,7 @@ async function newsBrief(prompt, signal){
   const id = hasP(cfg.provider) ? cfg.provider : hasP("claude") ? "claude" : hasP("gemini") ? "gemini" : "";
   if(!id) throw {code:"no_key"};
   try{
+    guardSpend();
     const out = id==="claude" ? await newsClaude(prompt,signal) : await newsGemini(prompt,signal);
     out.found=out.found.map(s=>({title:String(s.title),url:httpUrl(s.url)})).filter(s=>s.url);
     return {...out, via:PROVIDERS[id].name};
@@ -1170,7 +1315,27 @@ function renderPanel(v){
 /* ================= wire up ================= */
 window.PrepAI = {ready:aiReady, audioReady:audioAI, name:()=>prov().name, provider:()=>cfg.provider, hasClaude:()=>hasP("claude"), claudeModel:()=>cfg.models.claude,
   call:ask, error:aiError, transcribe:transcribeWithGemini, coach:coachStream, fryRules:FRY_RULES, auditList, audio:{decode:decodeTo16k, wav:encodeWav, b64:toB64, pauses:pauseStats},
-  anyReady:()=>hasP("claude")||hasP("gemini"), news:newsBrief, safeUrl:httpUrl};
+  anyReady:()=>hasP("claude")||hasP("gemini"), news:newsBrief, safeUrl:httpUrl, usage:usageTotals};
+
+/* ================= usage meter UI ================= */
+const fmt$ = v => v>0 && v<0.01 ? "under $0.01" : "$"+v.toFixed(2);
+const fmtTok = v => v>=1e6 ? (v/1e6).toFixed(1).replace(/\.0$/,"")+"M" : v>=1e3 ? (v/1e3).toFixed(v<1e4?1:0).replace(/\.0$/,"")+"K" : String(Math.round(v));
+function renderUsage(){
+  const t=usageTotals(), d=new Date(t.since), since=isNaN(d)?"":` since ${d.toLocaleDateString("en-IN",{day:"numeric",month:"short"})}`;
+  const lim = t.limit>0 ? ` Pauses at ${fmt$(t.limit)}${t.cost>=t.limit?": reached, so AI calls are paused.":"."}` : "";
+  if(!t.calls) $("usageSum").textContent=`No AI calls counted yet${since}.${lim}`;
+  else $("usageSum").textContent=`${t.calls} call${t.calls===1?"":"s"}${since}: ${fmtTok(t.in)} tokens in, ${fmtTok(t.out)} out`
+    +(t.cost>0?`, about ${fmt$(t.cost)} on Claude`:"")+(t.unpriced?` (${t.unpriced} Gemini call${t.unpriced===1?"":"s"} not costed)`:"")+"."+lim;
+  $("usageChip").textContent = t.limit>0 && t.cost>=t.limit ? "· limit reached" : t.cost>0 ? `· ≈${fmt$(t.cost)} used` : "";
+  $("usageChip").classList.toggle("over", t.limit>0 && t.cost>=t.limit);
+  if(document.activeElement!==$("usageLimit")) $("usageLimit").value = t.limit>0 ? String(t.limit) : "";
+}
+$("usageSave").onclick=()=>{ const u=usageRead(), v=parseFloat($("usageLimit").value); u.limit=Number.isFinite(v)&&v>0?Math.round(v*100)/100:0; usageWrite(u); $("usageLimit").blur(); renderUsage(); };
+$("usageLimit").addEventListener("keydown",e=>{ if(e.key==="Enter") $("usageSave").click(); });
+$("usageReset").onclick=()=>{ const u=usageRead(); usageWrite({since:new Date().toISOString(), limit:u.limit, models:{}}); };
+document.addEventListener("ai:usage",renderUsage);
+window.addEventListener("storage",e=>{ if(e.key===USAGE_KEY) renderUsage(); });
+renderUsage();
 // Today hands a topic to the GD Room.
 window.PrepGD = {use(topic){
   S.topic={id:topic.id, cat:CATS.some(c=>c.id===topic.cat)?topic.cat:"social", lvl:"m", t:topic.t}; S.points=[];
@@ -1937,7 +2102,9 @@ async function scoreCard(){
 const TABS = {
   today:{app:"todayApp",btn:"tabToday",title:"Today",sub:"one GD topic a day, with a two-minute brief"},
   gd:{app:"gdApp",btn:"tabGd",title:"GD Room",sub:"group discussion practice for MBA placements"},
-  yap:{app:"yapApp",btn:"tabYap",title:"Yap",sub:"speaking practice for MBA placement interviews"}
+  yap:{app:"yapApp",btn:"tabYap",title:"Yap",sub:"speaking practice for MBA placement interviews"},
+  review:{app:"reviewApp",btn:"tabReview",title:"Review",sub:"feedback on your deck or resume"},
+  viz:{app:"vizApp",btn:"tabViz",title:"Visual notes",sub:"turn a topic or your notes into a one-page visual"}
 };
 const curTab = () => Object.keys(TABS).find(k=>!$(TABS[k].app).hidden);
 function setTab(name,save=true){
@@ -1986,6 +2153,8 @@ $("themeBtn").onclick=()=>setTheme(document.documentElement.dataset.theme==="dar
 $("tabGd").onclick=()=>setTab("gd");
 $("tabYap").onclick=()=>setTab("yap");
 $("tabToday").onclick=()=>setTab("today");
+$("tabReview").onclick=()=>setTab("review");
+$("tabViz").onclick=()=>setTab("viz");
 
 const linked=new URLSearchParams(location.search).get("yap");
 const fromLink=linked && YTOPICS.find(t=>t.id===linked);
@@ -1995,7 +2164,7 @@ if(fromLink){
   showQ(fromLink,true); setTab("yap",false);
 } else {
   let saved=null; try{ saved=localStorage.getItem("app.tab"); }catch{}
-  if(saved==="gd"||saved==="today") setTab(saved,false);
+  if(saved && saved!=="yap" && TABS[saved]) setTab(saved,false);
 }
 })();
 </script>
@@ -2318,6 +2487,9 @@ async function findNews(){
   }finally{ if(ctl===newsCtl){ newsCtl=null; $("tNewsBtn").disabled=false; } }
 }
 $("tNewsBtn").onclick=findNews;
+$("tMap").onclick=()=>{ if(window.PrepViz) window.PrepViz.fromToday(); };
+// Visual notes reads the topic currently shown here.
+window.PrepToday = {topic(){ const T=topicFor(shown); return {id:"today-"+key(shown), t:T.t, c:T.c, f:T.f, a:T.a}; }};
 
 /* ================= wire up ================= */
 const linkedDay=fromKey(new URLSearchParams(location.search).get("day"));
@@ -2327,6 +2499,399 @@ const cached=readNews(); if(cached) renderNews(cached);
 document.addEventListener("app:leave",renderStreak);
 $("tabToday").addEventListener("click",renderStreak);
 if(linkedDay && window.PrepTabs) window.PrepTabs.set("today",false);
+})();
+</script>
+<script>
+(() => {
+"use strict";
+/* ================= Review and Visual notes =================
+   Both send a PDF or text from this browser to the AI the student picked in AI settings.
+   Results (not files) are kept in localStorage. */
+const $ = id => document.getElementById(id);
+const AI = () => window.PrepAI;
+const el = (tag, cls, text) => { const e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; };
+const str = (v,max=600) => typeof v==="string" ? v.trim().slice(0,max) : "";
+const arr = v => Array.isArray(v) ? v : [];
+const MAX_MB = 14;
+const load = (k,d) => { try{ const v=JSON.parse(localStorage.getItem(k)||"null"); return v==null?d:v; }catch{ return d; } };
+const keep = (k,v) => { try{ localStorage.setItem(k,JSON.stringify(v)); }catch{} };
+
+function readPdf(file){
+  return new Promise((res,rej)=>{
+    if(!file) return rej("Choose a PDF first.");
+    if(file.size>MAX_MB*1048576) return rej(`That file is ${(file.size/1048576).toFixed(1)} MB and the limit is ${MAX_MB} MB. Export it again with compressed images, or split it.`);
+    const r=new FileReader();
+    r.onerror=()=>rej("Couldn’t read that file.");
+    r.onload=()=>{
+      const s=String(r.result), b64=s.slice(s.indexOf(",")+1);
+      // Every PDF starts with "%PDF", which is "JVBER" in base64.
+      if(!b64.startsWith("JVBER")) return rej("That doesn’t look like a PDF. Save or export it as a PDF first.");
+      res(b64);
+    };
+    r.readAsDataURL(file);
+  });
+}
+function needKey(status){
+  if(AI() && AI().ready()) return false;
+  status.textContent="Add a Claude or Gemini key in AI settings at the top of the page, then try again.";
+  $("settings").open=true; $("settings").scrollIntoView({behavior:"auto",block:"start"});
+  return true;
+}
+function fileZone(zoneId, inputId, nameId, onPick){
+  const zone=$(zoneId), input=$(inputId);
+  const pick=f=>{ onPick(f); $(nameId).textContent = f ? `${f.name} · ${(f.size/1048576).toFixed(1)} MB` : "Choose a PDF, or drop it here"; };
+  input.onchange=()=>pick(input.files[0]||null);
+  zone.addEventListener("dragover",e=>{ e.preventDefault(); zone.classList.add("over"); });
+  zone.addEventListener("dragleave",()=>zone.classList.remove("over"));
+  zone.addEventListener("drop",e=>{ e.preventDefault(); zone.classList.remove("over"); const f=e.dataTransfer&&e.dataTransfer.files[0]; if(f) pick(f); });
+}
+function seg(box, items, cur, onPick){
+  box.innerHTML="";
+  Object.entries(items).forEach(([id,it])=>{
+    const b=el("button",null,it.label); b.type="button"; b.setAttribute("aria-pressed",String(id===cur));
+    b.onclick=()=>onPick(id); box.appendChild(b);
+  });
+}
+function download(blob, name){
+  const url=URL.createObjectURL(blob), a=document.createElement("a"); a.href=url; a.download=name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),10000);
+}
+const slug = t => String(t||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,50) || "visual";
+
+/* ================= Review: deck or resume ================= */
+const KINDS = {
+  deck:{label:"Deck", noun:"presentation deck", unit:"slide", Unit:"Slide",
+    rubric:[["structure","Structure"],["clarity","Clarity"],["design","Visual design"],["story","Storytelling"],["fit","Audience fit"]],
+    rubricText:"structure (logical flow, one idea per slide, clear sections and an ending), clarity (concise text, headlines that state the point, no jargon this audience won’t know), design (layout, visual hierarchy, readable fonts and charts, consistency, not text-heavy), story (a clear problem, insight and recommendation that build to a close), fit (how well it serves the audience described above)",
+    aud:{
+      case:{label:"Case competition", w:{structure:.25,clarity:.15,design:.15,story:.2,fit:.25},
+        who:"judges at a business case competition (consultants and faculty) who reward a structured, hypothesis-led approach, sound numbers, specific and feasible recommendations with an implementation plan, and slide headlines that state the “so what”"},
+      talk:{label:"Placement or class talk", w:{structure:.2,clarity:.25,design:.2,story:.2,fit:.15},
+        who:"a placement panel or class hearing a ten-minute talk, who reward clarity, a confident structure and visuals that support the speaker instead of replacing them"},
+      pitch:{label:"Startup pitch", w:{structure:.15,clarity:.2,design:.15,story:.3,fit:.2},
+        who:"investors or an incubator jury who want the problem, the solution, a market size with a believable method, traction, the business model, the team and the ask, told as one story"},
+      tech:{label:"Project review", w:{structure:.25,clarity:.25,design:.15,story:.1,fit:.25},
+        who:"faculty or engineers reviewing a college project, who want the problem, the method, results backed by evidence, limitations and next steps, with correct figures and units"}}},
+  resume:{label:"Resume", noun:"resume or CV", unit:"page", Unit:"Page",
+    rubric:[["impact","Impact"],["relevance","Relevance"],["clarity","Clarity and layout"],["language","Language"],["accuracy","Consistency"]],
+    rubricText:"impact (achievements with numbers and outcomes, not lists of duties), relevance (how well it matches the target described above), clarity (scannable in ten seconds, clean layout, sensible order and length), language (strong action verbs, concise bullets, no first person or filler), accuracy (consistent dates, formats and tenses, no contradictions or claims that look inflated)",
+    aud:{
+      placement:{label:"Campus placement", w:{impact:.3,relevance:.2,clarity:.2,language:.15,accuracy:.15},
+        who:"campus recruiters screening hundreds of resumes for entry-level roles, who look for evidence of impact, internships, projects and leadership on a clean one-page resume"},
+      intern:{label:"Internship", w:{impact:.25,relevance:.25,clarity:.2,language:.15,accuracy:.15},
+        who:"internship recruiters who weigh projects, coursework, skills and initiative more than work experience"},
+      higher:{label:"Higher studies", w:{impact:.25,relevance:.25,clarity:.15,language:.15,accuracy:.2},
+        who:"admissions or scholarship committees who look for academic depth, research or projects, awards and a clear direction"}}}
+};
+const R = {kind:"deck", aud:"case", file:null};
+const R_HIST = "review.history.v1";
+let rCtl = null;
+
+function reviewPrompt(job){
+  const K=KINDS[job.kind], A=K.aud[job.aud], note=job.note;
+  return `You are a demanding but fair reviewer helping a college student improve their ${K.noun}. The attached PDF is the ${K.noun}; each PDF page is one ${K.unit}.
+Audience: ${A.who}.${note?`\nWhat the student says about it: ${note}`:""}
+
+Judge it the way that audience would, and be specific to this file: name the exact ${K.unit} and quote the words you mean. Never invent content that isn’t in the file.
+
+1. Score each criterion from 1 to 10 (10 is rare and means nothing to fix), with one or two sentences of reason: ${K.rubricText}.
+2. Correctness check: go through the factual claims, numbers, dates and calculations. Flag maths errors (totals, percentages or growth rates that don’t add up), numbers that differ between ${K.unit}s, claims with no source or support that this audience would question, and facts that look outdated or wrong. Say “verify” when you aren’t sure. Don’t flag things that are fine; return an empty list if nothing is wrong.
+3. For each ${K.unit}, give one to three concrete fixes (what to change and how), most important first. Leave out a ${K.unit} only if it truly needs nothing.
+4. Pick the three fixes that would raise the score most.
+
+Return JSON only, in this shape:
+{"title":"the document’s title or a short description","summary":"two sentences: the overall verdict and the biggest gap","scores":[{"id":"${K.rubric[0][0]}","score":7,"reason":"..."}],"top_fixes":["...","...","..."],"issues":[{"page":3,"kind":"maths|inconsistent|unsupported|outdated|other","claim":"the claim as written","problem":"what is wrong or unproven","fix":"how to correct or support it"}],"pages":[{"page":1,"label":"short name of the ${K.unit}","fixes":["..."]}]}
+Use exactly these ids in scores: ${K.rubric.map(r=>r[0]).join(", ")}.`;
+}
+function cleanReview(v, job){
+  if(!v||typeof v!=="object") throw {code:"bad_json"};
+  const K=KINDS[job.kind], W=K.aud[job.aud].w;
+  const scores=K.rubric.map(([id,label])=>{
+    const s=arr(v.scores).find(x=>x&&x.id===id)||{}, n=Math.round(Number(s.score));
+    return {id, label, w:W[id], score:Number.isFinite(n)?Math.min(10,Math.max(1,n)):null, reason:str(s.reason,400)};
+  });
+  const scored=scores.filter(s=>s.score!=null);
+  if(scored.length<3) throw {code:"bad_json"};
+  // The overall score is weighted in code, so the audience weights are applied the same way every time.
+  const ws=scored.reduce((a,s)=>a+s.w,0), overall=Math.round(scored.reduce((a,s)=>a+s.w*s.score,0)/ws*10)/10;
+  const pg = p => { const n=parseInt(p,10); return n>0&&n<1000?n:null; };
+  return {kind:job.kind, aud:job.aud, at:Date.now(), title:str(v.title,120)||"Untitled", summary:str(v.summary,500), overall, scores,
+    top:arr(v.top_fixes).map(x=>str(x,300)).filter(Boolean).slice(0,3),
+    issues:arr(v.issues).filter(x=>x&&typeof x==="object").map(x=>({page:pg(x.page), kind:str(x.kind,20), claim:str(x.claim,300), problem:str(x.problem,400), fix:str(x.fix,400)})).filter(x=>x.claim||x.problem).slice(0,25),
+    pages:arr(v.pages).filter(x=>x&&typeof x==="object").map(x=>({page:pg(x.page), label:str(x.label,80), fixes:arr(x.fixes).map(f=>str(f,300)).filter(Boolean).slice(0,3)})).filter(x=>x.fixes.length).slice(0,150)};
+}
+const ISSUE = {maths:"Maths", inconsistent:"Doesn’t match", unsupported:"Needs support", outdated:"May be outdated", other:"Check"};
+function renderReview(r){
+  const o=$("rOut"), K=KINDS[r.kind]||KINDS.deck, A=K.aud[r.aud]||Object.values(K.aud)[0];
+  o.innerHTML="";
+  const head=el("div","verdict"), big=el("div","big",String(r.overall)); big.appendChild(el("small",null," /10"));
+  const hd=el("div"); hd.appendChild(el("h3",null,r.title));
+  hd.appendChild(el("p","hint",[K.label, A.label, r.file, r.via&&`reviewed by ${r.via}`].filter(Boolean).join(" · ")));
+  if(r.summary) hd.appendChild(el("p",null,r.summary));
+  head.append(big,hd); o.appendChild(head);
+
+  const rb=el("div","rubric");
+  r.scores.forEach(s=>{
+    const row=el("div","row"), a=el("div"), b=el("div"), bar=el("div","bar"), i=el("i");
+    a.appendChild(el("b",null,s.label)); a.appendChild(el("div","note",`${s.score??"–"}/10 · counts ${Math.round((s.w||0)*100)}%`));
+    i.style.width=((s.score||0)*10)+"%"; bar.appendChild(i); b.appendChild(bar);
+    if(s.reason) b.appendChild(el("div","note",s.reason));
+    row.append(a,b); rb.appendChild(row);
+  });
+  o.appendChild(rb);
+
+  if(r.top.length){
+    const c=el("div","callout"); c.appendChild(el("b",null,"Fix these first"));
+    const ol=el("ol","flags"); r.top.forEach(t=>ol.appendChild(el("li",null,t))); c.appendChild(ol); o.appendChild(c);
+  }
+
+  o.appendChild(el("h4",null,"Facts and numbers to check"));
+  if(!r.issues.length) o.appendChild(el("p","hint","Nothing looked wrong. Still check every number against its source before you present it."));
+  else {
+    const ul=el("ul","issues");
+    r.issues.forEach(x=>{
+      const li=el("li"), top=el("div");
+      top.appendChild(el("span","badge",(x.page?`${K.Unit} ${x.page} · `:"")+(ISSUE[x.kind]||"Check")));
+      li.appendChild(top);
+      if(x.claim) li.appendChild(el("div","claim",`“${x.claim}”`));
+      if(x.problem) li.appendChild(el("div",null,x.problem));
+      if(x.fix) li.appendChild(el("div","note","Fix: "+x.fix));
+      ul.appendChild(li);
+    });
+    o.appendChild(ul);
+  }
+
+  if(r.pages.length){
+    o.appendChild(el("h4",null,`${K.Unit} by ${K.unit}`));
+    r.pages.forEach(p=>{
+      const d=el("div","pfix"); d.appendChild(el("b",null,[p.page&&`${K.Unit} ${p.page}`, p.label].filter(Boolean).join(" · ")||K.Unit));
+      const ul=el("ul"); p.fixes.forEach(f=>ul.appendChild(el("li",null,f))); d.appendChild(ul); o.appendChild(d);
+    });
+  }
+
+  const act=el("div","actions no-print"); act.style.marginTop="18px";
+  const pr=el("button","btn small","Print or save as PDF"); pr.type="button";
+  pr.onclick=()=>{ document.body.classList.add("print-review"); window.print(); };
+  act.appendChild(pr); o.appendChild(act);
+}
+window.addEventListener("afterprint",()=>document.body.classList.remove("print-review"));
+
+function renderRecent(){
+  const h=arr(load(R_HIST,[])).filter(r=>r&&Array.isArray(r.scores)), box=$("rRecent");
+  $("rRecentBox").hidden=!h.length; box.innerHTML="";
+  h.forEach(r=>{
+    const b=el("button",null,`${r.title.slice(0,40)} · ${r.overall}/10 · ${new Date(r.at).toLocaleDateString("en-IN",{day:"numeric",month:"short"})}`);
+    b.type="button"; b.onclick=()=>{ renderReview(r); $("rOut").scrollIntoView({behavior:"auto",block:"start"}); };
+    box.appendChild(b);
+  });
+}
+function renderReviewForm(){
+  seg($("rKind"),KINDS,R.kind,id=>{ R.kind=id; R.aud=Object.keys(KINDS[id].aud)[0]; renderReviewForm(); });
+  seg($("rAud"),KINDS[R.kind].aud,R.aud,id=>{ R.aud=id; renderReviewForm(); });
+  $("rNote").placeholder = R.kind==="resume" ? "e.g. Product analyst roles at fintech companies" : "e.g. Retail case: grow a D2C brand’s repeat orders";
+}
+async function runReview(){
+  const st=$("rStatus");
+  if(needKey(st)) return;
+  let b64; try{ b64=await readPdf(R.file); }catch(m){ st.textContent=String(m); return; }
+  if(rCtl) rCtl.abort();
+  // Snapshot the settings, so changing them while the review runs can't mix up how the reply is read.
+  const job={kind:R.kind, aud:R.aud, note:str($("rNote").value,300), file:R.file.name.slice(0,80)};
+  const ctl=rCtl=new AbortController(), K=KINDS[job.kind];
+  $("rGo").disabled=true; $("rStop").hidden=false;
+  st.textContent=`${AI().name()} is reading your ${K.label.toLowerCase()}. A 15-${K.unit} file takes a minute or two…`;
+  try{
+    const v=await AI().call([{text:reviewPrompt(job)},{inline_data:{mime_type:"application/pdf",data:b64}}], ctl.signal, {maxTokens:32000});
+    if(ctl!==rCtl) return;
+    const r=cleanReview(v,job); r.file=job.file; r.via=AI().name();
+    keep(R_HIST,[r,...arr(load(R_HIST,[]))].slice(0,6));
+    renderReview(r); renderRecent(); st.textContent="";
+    if(window.matchMedia("(max-width:820px)").matches) $("rOut").scrollIntoView({behavior:"auto",block:"start"});
+  }catch(e){
+    if(ctl!==rCtl) return;
+    st.textContent=AI().error(e);
+  }finally{
+    if(ctl===rCtl){ rCtl=null; $("rGo").disabled=false; $("rStop").hidden=true; }
+  }
+}
+
+/* ================= Visual notes ================= */
+const SOURCES = {today:{label:"Today’s topic"}, text:{label:"My notes"}, pdf:{label:"A PDF"}};
+const TYPES = {
+  auto:{label:"Let the AI pick"},
+  mindmap:{label:"Mind map", how:"a mind map: the central topic in the middle, four to seven branches around it, and two to four short leaves on each branch"},
+  args:{label:"For vs against", how:"an argument map: the question at the top, arguments for on the left and against on the right (three to five each, each with one supporting point or example), and a “way forward” box at the bottom"},
+  timeline:{label:"Timeline", how:"a timeline of five to ten dated events or stages, in order, each with a one-line note"},
+  flow:{label:"Flowchart", how:"a flowchart of a process or cause-and-effect chain: five to twelve boxes joined by arrows, with decision diamonds only where there is a real choice"},
+  summary:{label:"One-page summary", how:"a one-page summary sheet: a title, three to six blocks each holding a key idea or key number with a short explanation, and a one-line takeaway at the bottom"}
+};
+const V = {src:"today", type:"auto", file:null, last:null, source:""};
+const V_LAST = "viz.last.v1";
+let vCtl = null;
+const SVG_NS = "http://www.w3.org/2000/svg";
+// Presentation and geometry attributes only: no style, class, id-free layout tricks or anything that reaches outside the drawing.
+const ATTR_OK = new Set(["xmlns","viewbox","preserveaspectratio","x","y","x1","y1","x2","y2","cx","cy","r","rx","ry","width","height","d","points","transform",
+  "fill","fill-opacity","fill-rule","stroke","stroke-width","stroke-opacity","stroke-dasharray","stroke-linecap","stroke-linejoin","opacity",
+  "font-family","font-size","font-weight","font-style","text-anchor","dominant-baseline","alignment-baseline","letter-spacing","dx","dy",
+  "id","href","xlink:href","marker-start","marker-mid","marker-end","markerwidth","markerheight","refx","refy","orient","markerunits",
+  "offset","stop-color","stop-opacity","gradientunits","gradienttransform","fx","fy"]);
+const SVG_OK = new Set(["svg","g","defs","marker","lineargradient","radialgradient","stop","rect","circle","ellipse","line","polyline","polygon","path","text","tspan","title","desc"]);
+
+// The AI's SVG is parsed, then rebuilt from an allow-list: no scripts, styles, images, links or outside references survive.
+function cleanSvg(src){
+  const doc=new DOMParser().parseFromString(String(src||"").trim(),"image/svg+xml"), root=doc.documentElement;
+  if(doc.querySelector("parsererror") || !root || root.localName!=="svg" || root.namespaceURI!==SVG_NS) return {error:"the SVG was not well-formed XML"};
+  const scrub=n=>{
+    [...n.attributes].forEach(a=>{
+      const name=a.name.toLowerCase(), val=a.value;
+      if(!ATTR_OK.has(name) || (name.endsWith("href") && !/^#[\w-]+$/.test(val.trim())) || /javascript:|data:|@import|expression\(/i.test(val)
+        || /url\(\s*(?!['"]?#)/i.test(val)) n.removeAttribute(a.name);
+    });
+  };
+  const walk=n=>{ [...n.children].forEach(c=>{ if(c.namespaceURI!==SVG_NS || !SVG_OK.has(c.localName.toLowerCase())){ c.remove(); return; } scrub(c); walk(c); }); };
+  scrub(root); walk(root);
+  let vb=(root.getAttribute("viewBox")||"").trim().split(/[\s,]+/).map(Number);
+  if(vb.length!==4 || vb.some(x=>!Number.isFinite(x)) || vb[2]<=0 || vb[3]<=0){
+    vb=[0,0,parseFloat(root.getAttribute("width"))||1200,parseFloat(root.getAttribute("height"))||900];
+    root.setAttribute("viewBox",vb.join(" "));
+  }
+  root.removeAttribute("width"); root.removeAttribute("height");
+  if(!root.querySelector("text")) return {error:"the SVG had no text in it"};
+  return {markup:new XMLSerializer().serializeToString(root), w:vb[2], h:vb[3]};
+}
+const SVG_RULES = `Rules for the SVG:
+- Root element <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 H"> where H is between 600 and 1600. No width or height attributes.
+- Use only these elements: svg, g, defs, marker, linearGradient, radialGradient, stop, rect, circle, ellipse, line, polyline, polygon, path, text, tspan, title, desc.
+- No <style>, <script>, <image>, <foreignObject>, <use>, links, style or class attributes, event attributes or outside references. Style with presentation attributes (fill, stroke, stroke-width, font-size, font-weight, text-anchor). Use font-family="system-ui, -apple-system, Segoe UI, sans-serif".
+- Draw a full-size white background rect first. Colours: #6B4A2F brown, #B8892E brass, #2B7355 green, #A3324A red, #3B5B8C blue; soft fills #F4EAD2, #E8F1EC, #F6E4E8, #E6ECF5; text #2B2019. Dark text on light fills only.
+- Keep each label short (about six words per line), break longer text into <tspan> lines with x and dy set, and use font-size 16 or more (titles 28 to 36). No text may overlap another label, cross a line, or run outside its box or the viewBox; leave generous spacing and size every box to fit its text.`;
+
+function sourceText(){
+  if(V.src==="today"){
+    const T=window.PrepToday && window.PrepToday.topic();
+    if(!T) return "";
+    return `A group-discussion topic: “${T.t}”\nContext: ${T.c}\nPoints for: ${T.f.join(" | ")}\nPoints against: ${T.a.join(" | ")}`;
+  }
+  if(V.src==="text") return str($("vText").value,12000);
+  return "";
+}
+function vizPrompt(src){
+  const T=TYPES[V.type];
+  const typeLine = V.type==="auto"
+    ? `Choose the type that suits the material best: ${Object.entries(TYPES).filter(([k])=>k!=="auto").map(([k,t])=>`“${k}” is ${t.how}`).join("; ")}.`
+    : `Make ${T.how}.`;
+  return `Make a one-page visual, as SVG markup, that helps a college student understand and revise ${V.src==="pdf"?"the attached PDF":"the material below"} for a group discussion, interview or exam.
+${typeLine}
+Content must come from the material. If it is only a bare topic, use well-known, balanced points and do not invent statistics.
+
+${SVG_RULES}
+
+Return JSON only: {"type":"mindmap|args|timeline|flow|summary","title":"a short title","svg":"<svg ...>...</svg>"}${src?`\n\nMaterial:\n${src}`:""}`;
+}
+function refinePrompt(ask){
+  return `Here is an SVG visual you made earlier for a student, titled “${V.last.title}”:
+${V.last.markup}
+
+Change it as the student asks: “${ask}”. Keep the content unless they ask to change it, and keep every rule below.
+
+${SVG_RULES}
+
+Return JSON only: {"type":"${V.last.type||"mindmap"}","title":"a short title","svg":"<svg ...>...</svg>"}`;
+}
+async function drawWith(parts, signal){
+  let v=await AI().call(parts, signal, {maxTokens:32000}), c=cleanSvg(v&&v.svg);
+  if(c.error){
+    // One retry, telling the model what went wrong.
+    v=await AI().call([...parts,{text:`Your previous answer was rejected because ${c.error}. Reply again with valid JSON holding one complete, well-formed SVG that follows every rule.`}], signal, {maxTokens:32000});
+    c=cleanSvg(v&&v.svg);
+    if(c.error) throw {code:"bad_svg"};
+  }
+  return {...c, title:str(v.title,100)||"Visual notes", type:TYPES[v.type]&&v.type!=="auto"?v.type:(V.type!=="auto"?V.type:""), at:Date.now(), via:AI().name()};
+}
+function showVisual(r){
+  V.last=r;
+  const doc=new DOMParser().parseFromString(r.markup,"image/svg+xml"), svg=document.importNode(doc.documentElement,true);
+  svg.setAttribute("role","img"); svg.setAttribute("aria-label",r.title);
+  $("vFig").replaceChildren(svg);
+  $("vTitle").textContent=r.title;
+  $("vMeta").textContent=[TYPES[r.type]&&TYPES[r.type].label, r.from, r.via&&`drawn by ${r.via}`].filter(Boolean).join(" · ");
+  $("vEmpty").hidden=true; $("vResult").hidden=false;
+}
+function setBusy(on, msg){
+  $("vGo").disabled=on; $("vRefine").disabled=on; $("vStop").hidden=!on; $("vStatus").textContent=msg||"";
+}
+async function runViz(refineAsk){
+  const st=$("vStatus");
+  if(needKey(st)) return;
+  let parts, from;
+  if(refineAsk){
+    if(!V.last) return;
+    parts=[{text:refinePrompt(refineAsk)}]; from=V.last.from;
+  } else if(V.src==="pdf"){
+    let b64; try{ b64=await readPdf(V.file); }catch(m){ st.textContent=String(m); return; }
+    parts=[{text:vizPrompt("")},{inline_data:{mime_type:"application/pdf",data:b64}}]; from=V.file.name.slice(0,60);
+  } else {
+    const src=sourceText();
+    if(src.length<3){ st.textContent="Type a topic or paste your notes first."; $("vText").focus(); return; }
+    parts=[{text:vizPrompt(src)}]; from=V.src==="today"?"Today’s topic":"Your notes";
+  }
+  if(vCtl) vCtl.abort();
+  const ctl=vCtl=new AbortController();
+  setBusy(true, refineAsk ? `${AI().name()} is redrawing it…` : `${AI().name()} is drawing your visual. This takes about a minute…`);
+  try{
+    const r=await drawWith(parts, ctl.signal);
+    if(ctl!==vCtl) return;
+    r.from=from; showVisual(r); keep(V_LAST,r);
+    if(refineAsk) $("vRefineIn").value="";
+    setBusy(false);
+    if(window.matchMedia("(max-width:820px)").matches) $("vOut").scrollIntoView({behavior:"auto",block:"start"});
+  }catch(e){
+    if(ctl!==vCtl) return;
+    setBusy(false, e&&e.code==="bad_svg" ? "The drawing came back broken twice. Try again, or pick a simpler kind of visual." : AI().error(e));
+  }finally{
+    if(ctl===vCtl) vCtl=null;
+  }
+}
+async function savePng(){
+  const r=V.last; if(!r) return;
+  const scale=Math.min(2, 4000/Math.max(r.w,r.h)), W=Math.round(r.w*scale), H=Math.round(r.h*scale);
+  const doc=new DOMParser().parseFromString(r.markup,"image/svg+xml"), root=doc.documentElement;
+  root.setAttribute("width",W); root.setAttribute("height",H);
+  const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(root)],{type:"image/svg+xml"}));
+  try{
+    const img=new Image(); img.src=url; await img.decode();
+    const c=document.createElement("canvas"); c.width=W; c.height=H;
+    const x=c.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,W,H); x.drawImage(img,0,0,W,H);
+    const blob=await new Promise(res=>c.toBlob(res,"image/png"));
+    if(blob) download(blob, slug(r.title)+".png");
+  }catch{ $("vStatus").textContent="Couldn’t make the PNG in this browser. Download the SVG instead."; }
+  finally{ URL.revokeObjectURL(url); }
+}
+function renderVizForm(){
+  seg($("vSrc"),SOURCES,V.src,id=>{ V.src=id; renderVizForm(); });
+  $("vTodayBox").hidden=V.src!=="today"; $("vTextBox").hidden=V.src!=="text"; $("vPdfBox").hidden=V.src!=="pdf";
+  const T=window.PrepToday && window.PrepToday.topic();
+  $("vToday").textContent = T ? T.t : "";
+}
+
+/* ================= wire up ================= */
+const sel=$("vType"); Object.entries(TYPES).forEach(([id,t])=>{ const o=el("option",null,t.label); o.value=id; sel.appendChild(o); });
+sel.onchange=()=>{ V.type=sel.value; };
+fileZone("rZone","rFile","rFileName",f=>{ R.file=f; $("rStatus").textContent=""; });
+fileZone("vZone","vFile","vFileName",f=>{ V.file=f; $("vStatus").textContent=""; });
+$("rGo").onclick=runReview;
+$("rStop").onclick=()=>{ if(rCtl){ rCtl.abort(); rCtl=null; } $("rGo").disabled=false; $("rStop").hidden=true; $("rStatus").textContent="Stopped."; };
+$("vGo").onclick=()=>runViz();
+$("vRefine").onclick=()=>{ const a=str($("vRefineIn").value,300); if(a) runViz(a); else $("vRefineIn").focus(); };
+$("vRefineIn").addEventListener("keydown",e=>{ if(e.key==="Enter") $("vRefine").click(); });
+$("vStop").onclick=()=>{ if(vCtl){ vCtl.abort(); vCtl=null; } setBusy(false,"Stopped."); };
+$("vSvg").onclick=()=>{ if(V.last) download(new Blob([V.last.markup],{type:"image/svg+xml"}), slug(V.last.title)+".svg"); };
+$("vPng").onclick=savePng;
+renderReviewForm(); renderRecent(); renderVizForm();
+const lastViz=load(V_LAST,null);
+if(lastViz && typeof lastViz.markup==="string"){ const c=cleanSvg(lastViz.markup); if(!c.error) showVisual({...lastViz, ...c}); }
+document.addEventListener("app:leave",renderVizForm);
+window.PrepViz = {fromToday(){ V.src="today"; renderVizForm(); window.PrepTabs.set("viz"); window.scrollTo({top:0,behavior:"auto"}); }};
 })();
 </script>
 </body>

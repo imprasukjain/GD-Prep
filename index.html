@@ -156,7 +156,7 @@ footer{margin-top:44px; color:var(--muted); font-size:13px; max-width:70ch}
 .theme-btn{white-space:nowrap}
 .tabs button{font-weight:600}
 .tabs button[aria-pressed="true"]{background:var(--ink); color:var(--bg)}
-#gdApp[hidden],#yapApp[hidden]{display:none}
+#gdApp[hidden],#yapApp[hidden],#todayApp[hidden]{display:none}
 
 /* yap */
 .yap-intro{margin:0 0 18px; color:var(--muted); max-width:70ch}
@@ -186,6 +186,24 @@ footer{margin-top:44px; color:var(--muted); font-size:13px; max-width:70ch}
 .fix li{margin:6px 0}
 .fix .was{text-decoration:line-through; color:var(--muted)}
 #yapApp [hidden]{display:none !important}
+
+/* today */
+.brief h2{font-size:24px; margin-bottom:8px}
+.brief h3{font-size:15px; font-family:"IBM Plex Sans",sans-serif; font-weight:600; color:var(--muted); margin:0 0 6px}
+.brief > p{margin:0 0 14px; max-width:62ch}
+.sides{display:grid; grid-template-columns:1fr 1fr; gap:18px; margin:6px 0 4px}
+@media (max-width:560px){.sides{grid-template-columns:1fr}}
+.sides ul{margin:0; padding-left:18px; font-size:15px}
+.sides li{margin:6px 0}
+.days{display:flex; flex-wrap:wrap; gap:8px; margin-top:16px}
+.days:empty{display:none}
+.days button{border:1.5px solid var(--line); background:var(--surface); padding:6px 12px; border-radius:999px; font-size:13.5px}
+.days button[aria-pressed="true"]{background:var(--ink); color:var(--bg); border-color:var(--ink)}
+.news-topic{font-family:"Bricolage Grotesque",sans-serif; font-weight:700; font-size:22px; line-height:1.2; margin:14px 0 8px; text-wrap:balance}
+.sources{margin:8px 0 0; padding-left:18px; font-size:14px}
+.sources li{margin:4px 0}
+.sources a{color:var(--brass-ink)}
+#todayApp [hidden]{display:none !important}
 </style>
 </head>
 <body>
@@ -194,6 +212,7 @@ footer{margin-top:44px; color:var(--muted); font-size:13px; max-width:70ch}
     <div class="brand">Placement Prep One-Stop <small id="brandSub">speaking practice for MBA placement interviews</small></div>
     <div class="head-right">
       <div class="seg tabs" role="group" aria-label="Practice mode">
+        <button type="button" id="tabToday" aria-pressed="false">Today</button>
         <button type="button" id="tabGd" aria-pressed="false">GD Room</button>
         <button type="button" id="tabYap" aria-pressed="true">Yap: daily speaking</button>
       </div>
@@ -219,6 +238,46 @@ footer{margin-top:44px; color:var(--muted); font-size:13px; max-width:70ch}
       <p class="hint" id="setMsg"></p>
     </div>
   </details>
+
+  <div id="todayApp" hidden>
+    <p class="yap-intro">One group-discussion topic a day, for students of every branch. Everyone gets the same topic on the same day, with a two-minute brief: what it’s about, the best points on both sides, a line to open with and an angle most people miss. Read it, then say it out loud.</p>
+
+    <section class="room">
+      <div>
+        <div class="qcard" id="tCard">
+          <div class="tag" id="tTag"></div>
+          <div class="q" id="tTopic"></div>
+        </div>
+        <div class="actions" style="margin-top:14px">
+          <button class="btn brass" id="tSpeak" type="button">Speak on it for 60 s</button>
+          <button class="btn ghost" id="tGd" type="button">Take it to the GD Room</button>
+          <button class="btn ghost small" id="tShare" type="button">Share today’s topic</button>
+        </div>
+        <p class="hint" id="tMsg" aria-live="polite"></p>
+        <p class="hint" id="tStreak"></p>
+        <div class="days" id="tDays" role="group" aria-label="Other days"></div>
+      </div>
+
+      <div class="brief" id="tBrief">
+        <h2>The two-minute brief</h2>
+        <p id="tContext"></p>
+        <div class="sides">
+          <div><h3>For</h3><ul id="tFor"></ul></div>
+          <div><h3>Against</h3><ul id="tAgainst"></ul></div>
+        </div>
+        <div class="callout"><b>Open with</b><div id="tOpen"></div></div>
+        <div class="callout"><b>Stand out with</b><div id="tAngle"></div></div>
+      </div>
+    </section>
+
+    <section class="panel" id="tNews">
+      <div class="panel-head"><h3>Fresh from the news</h3><button class="btn small" id="tNewsBtn" type="button">Find today’s news topic</button></div>
+      <p class="hint" id="tNewsHint">Your AI searches this week’s news, picks one story worth a GD and writes a brief with its sources. Needs a Claude or Gemini key in AI settings. It’s kept in this browser until tomorrow.</p>
+      <div id="tNewsOut" aria-live="polite"></div>
+    </section>
+
+    <footer>The daily topic and its brief are built into this page, so they work without a key or an account. “Fresh from the news” sends a search request from your browser to the AI provider you picked (Anthropic for Claude, Google for Gemini); check the sources it lists before you quote a fact in a GD. Nothing is sent to this site.</footer>
+  </div>
 
   <div id="gdApp" hidden>
 
@@ -616,6 +675,57 @@ async function coachStream(system, messages, onText, signal){
     if(msg.stop_reason==="refusal") throw {code:"refusal",provider:"claude"};
     return msg.content.filter(b=>b.type==="text").map(b=>b.text).join("");
   }catch(err){ if(err&&err.provider) throw err; throw {...claudeFail(Anthropic,err), provider:"claude"}; }
+}
+// Today: a web-searched brief. Claude uses its server-side web search tool; Gemini uses Google Search grounding.
+const httpUrl = u => { try{ const x=new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ""; }catch{ return ""; } };
+async function newsClaude(prompt, signal){
+  let Anthropic; try{ Anthropic=await loadSDK(); }catch{ throw {code:"network",message:"couldn’t load the Claude SDK"}; }
+  const client=claudeClient(Anthropic,cfg.keys.claude), model=cfg.models.claude;
+  const messages=[{role:"user",content:prompt+"\n\nAfter searching, reply with the JSON object only, with no text before or after it."}];
+  const base={model, max_tokens:16000, tools:[{type:"web_search_20260318",name:"web_search",max_uses:5}]};
+  const found=[]; let msg;
+  for(let turn=0; turn<4; turn++){
+    const req={...base, messages};
+    try{
+      msg = FALLBACK_MODELS.has(model)
+        ? await client.beta.messages.create({...req, betas:["server-side-fallback-2026-07-01"], fallbacks:"default"},{signal})
+        : await client.messages.create(req,{signal});
+    }catch(err){ throw claudeFail(Anthropic,err); }
+    for(const b of msg.content) if(b.type==="web_search_tool_result" && Array.isArray(b.content)) b.content.forEach(r=>{ if(r&&r.url) found.push({title:r.title||r.url,url:r.url}); });
+    if(msg.stop_reason!=="pause_turn") break;
+    messages.push({role:"assistant",content:msg.content});
+  }
+  if(msg.stop_reason==="refusal") throw {code:"refusal"};
+  // The answer is the text written after the last search result.
+  const last=msg.content.map(b=>b.type).lastIndexOf("web_search_tool_result");
+  const text=msg.content.slice(last+1).filter(b=>b.type==="text").map(b=>b.text).join("") || msg.content.filter(b=>b.type==="text").map(b=>b.text).join("");
+  if(!text) throw {code:"empty",message:msg.stop_reason||"empty response"};
+  return {data:parseJSON(text), found};
+}
+async function newsGemini(prompt, signal){
+  let res;
+  try{
+    res = await fetch(`${API}/models/${encodeURIComponent(cfg.models.gemini)}:generateContent`,{
+      method:"POST", signal, headers:{"Content-Type":"application/json","x-goog-api-key":cfg.keys.gemini},
+      body:JSON.stringify({contents:[{role:"user",parts:[{text:prompt+"\n\nReply with the JSON object only, with no text before or after it."}]}],tools:[{google_search:{}}],generationConfig:{temperature:0.5}})
+    });
+  }catch(err){ if(err&&err.name==="AbortError") throw {code:"aborted"}; throw {code:"network",message:"network error"}; }
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok) throw {code:res.status,message:(data.error&&data.error.message)||res.statusText};
+  const cand=(data.candidates||[])[0];
+  const text=((cand&&cand.content&&cand.content.parts)||[]).map(p=>p.text||"").join("");
+  if(!text) throw {code:"empty",message:(cand&&cand.finishReason)||"empty response"};
+  const found=((cand.groundingMetadata&&cand.groundingMetadata.groundingChunks)||[]).map(c=>c&&c.web).filter(w=>w&&w.uri).map(w=>({title:w.title||w.uri,url:w.uri}));
+  return {data:parseJSON(text), found};
+}
+async function newsBrief(prompt, signal){
+  const id = hasP(cfg.provider) ? cfg.provider : hasP("claude") ? "claude" : hasP("gemini") ? "gemini" : "";
+  if(!id) throw {code:"no_key"};
+  try{
+    const out = id==="claude" ? await newsClaude(prompt,signal) : await newsGemini(prompt,signal);
+    out.found=out.found.map(s=>({title:String(s.title),url:httpUrl(s.url)})).filter(s=>s.url);
+    return {...out, via:PROVIDERS[id].name};
+  }catch(e){ throw {...e, provider:id}; }
 }
 const listModelsFor = key => cfg.provider==="claude" ? listClaudeModels(key) : listModels(key);
 
@@ -1059,7 +1169,13 @@ function renderPanel(v){
 
 /* ================= wire up ================= */
 window.PrepAI = {ready:aiReady, audioReady:audioAI, name:()=>prov().name, provider:()=>cfg.provider, hasClaude:()=>hasP("claude"), claudeModel:()=>cfg.models.claude,
-  call:ask, error:aiError, transcribe:transcribeWithGemini, coach:coachStream, fryRules:FRY_RULES, auditList, audio:{decode:decodeTo16k, wav:encodeWav, b64:toB64, pauses:pauseStats}};
+  call:ask, error:aiError, transcribe:transcribeWithGemini, coach:coachStream, fryRules:FRY_RULES, auditList, audio:{decode:decodeTo16k, wav:encodeWav, b64:toB64, pauses:pauseStats},
+  anyReady:()=>hasP("claude")||hasP("gemini"), news:newsBrief, safeUrl:httpUrl};
+// Today hands a topic to the GD Room.
+window.PrepGD = {use(topic){
+  S.topic={id:topic.id, cat:CATS.some(c=>c.id===topic.cat)?topic.cat:"social", lvl:"m", t:topic.t}; S.points=[];
+  draw(true);
+}};
 document.addEventListener("app:leave",()=>{
   clearInterval(timer);
   if(S.recording){ S.recording=false; try{ rec&&rec.abort(); }catch{} try{ recorder&&recorder.state!=="inactive"&&recorder.stop(); }catch{} stopStream(); }
@@ -1112,7 +1228,8 @@ const YCATS = [
   {id:"guess",emoji:"🔢",label:"Guesstimates",group:"think"},
   {id:"sell",emoji:"🖊️",label:"Sell it & pitch",group:"think"},
   {id:"abstract",emoji:"🌀",label:"Abstract GD topics",group:"gd"},
-  {id:"random",emoji:"🎲",label:"Random & fun",group:"gd"}
+  {id:"random",emoji:"🎲",label:"Random & fun",group:"gd"},
+  {id:"today",emoji:"📅",label:"Topic of the day",group:"today"} // set from the Today tab only; not in the picker
 ];
 const YLEVELS = [{id:"e",label:"Easy",hint:"Warm-up. Get the basics out cleanly."},{id:"m",label:"Mid",hint:"Interview standard. Structure your answer: point, reason, example."},{id:"h",label:"Hard",hint:"Final round. Take a clear position and defend it."},{id:"x",label:"Fry me 🔥",hint:"Insane questions and strict judging: every word you say gets audited, fillers and hedges cost double."}];
 const Q = (cat,lvl,list) => list.map((t,i)=>({id:`${cat}-${lvl}${i}`,cat,lvl,t}));
@@ -1241,7 +1358,8 @@ function showQ(q,challenged){
 }
 function draw(){ showQ(pick(Y.cat,Y.lvl)); }
 function surprise(){
-  Y.cat=YCATS[Math.floor(Math.random()*YCATS.length)].id; Y.lvl=YLEVELS[Math.floor(Math.random()*3)].id;
+  const pickable=YCATS.filter(c=>c.group!=="today");
+  Y.cat=pickable[Math.floor(Math.random()*pickable.length)].id; Y.lvl=YLEVELS[Math.floor(Math.random()*3)].id;
   $("yCat").value=Y.cat; segY($("yLevels"),YLEVELS,"lvl",lvlHint); lvlHint(); draw();
 }
 
@@ -1764,7 +1882,10 @@ function renderStreak(){
 }
 
 /* ================= sharing ================= */
-const challengeUrl = () => { const u=new URL(location.href); u.search=""; u.hash=""; u.searchParams.set("yap",Y.q.id); return u.toString(); };
+const challengeUrl = () => { const u=new URL(location.href); u.search=""; u.hash="";
+  if(Y.q.cat!=="today") u.searchParams.set("yap",Y.q.id);
+  else if(/^today-/.test(Y.q.id)) u.searchParams.set("day",Y.q.id.slice(6)); // a news topic has no link of its own
+  return u.toString(); };
 async function share(text,url){
   if(navigator.share){ try{ await navigator.share({title:"Yap",text,url}); return "Shared."; }catch(e){ if(e&&e.name==="AbortError") return ""; } }
   try{ await navigator.clipboard.writeText(`${text} ${url}`); return "Link copied. Paste it to a friend."; }
@@ -1813,16 +1934,23 @@ async function scoreCard(){
 }
 
 /* ================= tabs ================= */
+const TABS = {
+  today:{app:"todayApp",btn:"tabToday",title:"Today",sub:"one GD topic a day, with a two-minute brief"},
+  gd:{app:"gdApp",btn:"tabGd",title:"GD Room",sub:"group discussion practice for MBA placements"},
+  yap:{app:"yapApp",btn:"tabYap",title:"Yap",sub:"speaking practice for MBA placement interviews"}
+};
+const curTab = () => Object.keys(TABS).find(k=>!$(TABS[k].app).hidden);
 function setTab(name,save=true){
-  const yap=name==="yap";
-  if(yap===!$("yapApp").hidden) return;
+  if(!TABS[name] || curTab()===name) return;
   document.dispatchEvent(new CustomEvent("app:leave"));
-  $("gdApp").hidden=yap; $("yapApp").hidden=!yap;
-  $("tabGd").setAttribute("aria-pressed",String(!yap)); $("tabYap").setAttribute("aria-pressed",String(yap));
-  $("brandSub").textContent = yap ? "speaking practice for MBA placement interviews" : "group discussion practice for MBA placements";
-  document.title = (yap ? "Yap" : "GD Room")+" · Placement Prep One-Stop";
+  for(const [k,t] of Object.entries(TABS)){ $(t.app).hidden=k!==name; $(t.btn).setAttribute("aria-pressed",String(k===name)); }
+  $("brandSub").textContent=TABS[name].sub;
+  document.title=TABS[name].title+" · Placement Prep One-Stop";
   if(save){ try{ localStorage.setItem("app.tab",name); }catch{} }
 }
+window.PrepTabs = {set:setTab, current:curTab};
+// Today hands its topic to Yap as a one-off question.
+window.PrepYap = {ask(q){ setTab("yap"); showQ({id:q.id, cat:"today", lvl:"m", t:q.t}); $("yapApp").scrollIntoView({behavior:"auto",block:"start"}); }};
 document.addEventListener("app:leave",()=>{
   if($("yapApp").hidden) return;
   clearInterval(timer); Y.running=false; Y.phase="idle"; stopRec(true); stopAudioNow(); hide("yStage");
@@ -1840,7 +1968,7 @@ const env=envCheck(); $("yEnv").textContent=env;
 $("yCat").onchange=()=>{ Y.cat=$("yCat").value; };
 $("ySurprise").onclick=surprise;
 $("yDraw").onclick=draw;
-$("yShuffle").onclick=()=>{ showQ(pick(Y.q.cat,Y.q.lvl)); };
+$("yShuffle").onclick=()=>{ if(Y.q.cat==="today") draw(); else showQ(pick(Y.q.cat,Y.q.lvl)); };
 $("yStart").onclick=startRound;
 $("yAgain").onclick=startRound;
 $("yNext").onclick=()=>{ draw(); $("yapApp").scrollIntoView({behavior:"auto",block:"start"}); };
@@ -1857,6 +1985,7 @@ setTheme(document.documentElement.dataset.theme,false);
 $("themeBtn").onclick=()=>setTheme(document.documentElement.dataset.theme==="dark"?"light":"dark");
 $("tabGd").onclick=()=>setTab("gd");
 $("tabYap").onclick=()=>setTab("yap");
+$("tabToday").onclick=()=>setTab("today");
 
 const linked=new URLSearchParams(location.search).get("yap");
 const fromLink=linked && YTOPICS.find(t=>t.id===linked);
@@ -1866,8 +1995,338 @@ if(fromLink){
   showQ(fromLink,true); setTab("yap",false);
 } else {
   let saved=null; try{ saved=localStorage.getItem("app.tab"); }catch{}
-  if(saved==="gd") setTab("gd",false);
+  if(saved==="gd"||saved==="today") setTab(saved,false);
 }
+})();
+</script>
+<script>
+(() => {
+"use strict";
+
+/* ================= daily topic bank =================
+   One topic a day, the same for everyone on a given date. Ordered so that
+   consecutive days land on different domains. g is the GD Room category used
+   when the topic is taken there. */
+const DOMAINS = {
+  tech:"💻 Tech & AI", env:"🌱 Environment & energy", econ:"📈 Economy & jobs", edu:"🎓 Education & careers",
+  health:"🩺 Health", sci:"🚀 Science & space", biz:"🏢 Business & work", soc:"🧭 Society & ethics",
+  infra:"🛤️ Engineering & infrastructure", law:"⚖️ Law & rights", media:"🎬 Media & culture", case:"🧩 Case GD", abstract:"🌀 Abstract"
+};
+const DAILY = [
+  {d:"tech",g:"tech",t:"Should every student, not just engineers, learn to build with AI tools from the first year of college?",
+   c:"AI assistants now write code, draft reports and analyse data in minutes, and recruiters across functions are starting to ask what candidates can do with them. Colleges are split between teaching these tools early and protecting the basics first.",
+   f:["Employers in every function, from marketing to civil engineering, already expect people to work alongside AI tools.","Early, guided use teaches students where the tools fail, instead of leaving them to learn by copying blindly.","It narrows the gap between students with private coaching and those without, because the tool is available to all."],
+   a:["Students who lean on AI before mastering fundamentals may never build the judgment to check its output.","Tools change every few months; a syllabus built around them can be out of date before the batch graduates.","Access to devices and paid tools is uneven, so a mandate could widen the divide it hopes to close."],
+   o:"The question isn’t whether students will use AI; they already do. It’s whether they learn to use it with judgment or by accident.",
+   x:"Separate using AI from understanding the work: propose that students learn a skill by hand first, then learn to speed it up with AI."},
+  {d:"env",g:"econ",t:"Should private cars pay a fee to enter crowded city centres?",
+   c:"Congestion pricing charges drivers to enter busy zones at peak hours. London, Singapore and Stockholm use versions of it, and Indian cities facing gridlock and air pollution periodically debate it.",
+   f:["It prices the real cost of road space and pollution that every driver imposes on everyone else.","The money raised can fund buses, metro feeders and footpaths.","Cities that tried it saw traffic fall in the charged zone."],
+   a:["Without good public transport first, it simply taxes people who have no alternative.","It can push traffic and pollution into neighbouring areas just outside the zone.","Enforcement needs cameras and data systems, which raises cost and privacy concerns."],
+   o:"Roads in our cities are the most valuable land we give away for free. The question is whether pricing them is fair before we fix the alternatives.",
+   x:"Argue for sequencing: improve last-mile public transport first, then price congestion, and ring-fence the revenue for transit."},
+  {d:"econ",g:"econ",t:"Gig work: freedom for workers, or a new kind of insecurity?",
+   c:"Delivery, ride-hailing and freelance platforms employ a fast-growing share of young Indians. Some states have begun drafting welfare laws for platform workers, while companies argue flexibility is the point.",
+   f:["It offers income with low entry barriers to people the formal economy never absorbed.","Workers choose their hours, which suits students, parents and people with second jobs.","Platforms create demand that did not exist before, such as instant delivery."],
+   a:["Most gig workers lack health cover, paid leave or a pension, and an app can cut their income overnight.","Algorithms set pay and ratings with little transparency or room to appeal.","For many it is not a choice but the only option, so “flexibility” hides underemployment."],
+   o:"Calling it gig work makes it sound temporary. For millions it is their full-time job, so the real question is what protection a full-time job deserves.",
+   x:"Move past “good or bad”: propose portable benefits that follow the worker across platforms, funded by a small share of each transaction."},
+  {d:"edu",g:"social",t:"Should campus placements weigh skills tests more than CGPA?",
+   c:"Many recruiters use a CGPA cut-off as a first filter, then test aptitude and skills. Students argue grades reflect exam technique more than ability, while recruiters say grades show consistency.",
+   f:["Skills tests measure what the job actually needs, such as coding, analysis or communication.","They give a second chance to students who struggled early in college but caught up.","A cut-off excludes good candidates before anyone has spoken to them."],
+   a:["CGPA reflects years of steady work, which a one-hour test cannot.","Skills tests can be coached and gamed just as exams can.","Recruiters screening thousands of applicants need a simple, objective first filter."],
+   o:"A CGPA tells you how someone did over four years. A skills test tells you what they can do today. Recruiters need both, so the real question is the order.",
+   x:"Suggest a combined score, or a lower cut-off with a skills test as the main filter, instead of choosing one over the other."},
+  {d:"health",g:"social",t:"Should sugary drinks and junk food carry a health tax?",
+   c:"Lifestyle diseases such as diabetes are rising sharply in India. Several countries tax sugary drinks, and India already places some aerated drinks in a higher GST bracket.",
+   f:["Higher prices measurably reduce consumption, especially among young people.","The revenue can fund public health and nutrition programmes.","It pushes companies to reformulate products with less sugar and salt."],
+   a:["It hits poorer households hardest, as most consumption taxes do.","People may switch to untaxed sweets or street food, so health may not improve.","Defining “junk” is hard and invites lobbying and loopholes."],
+   o:"We tax tobacco because its costs land on the health system. The question is whether sugar now belongs in the same conversation.",
+   x:"Bring in front-of-pack warning labels and school canteen rules as cheaper complements to a tax, not substitutes for it."},
+  {d:"sci",g:"econ",t:"Is space exploration worth the money for a developing country?",
+   c:"India’s space programme has achieved moon and Mars missions at a fraction of the cost of other nations, and private space startups are growing. Critics ask whether that money should go to schools and hospitals first.",
+   f:["Satellites already pay off in weather forecasting, farming, navigation and disaster warnings.","The programme builds high-end engineering talent and a commercial launch industry.","Success raises national confidence and soft power."],
+   a:["Basic needs like health, sanitation and education still go unmet for many.","Prestige missions can crowd out practical applications.","Benefits flow slowly and are hard to measure against immediate needs."],
+   o:"A cyclone warning that reaches a fishing village in time is space technology. So the question isn’t space versus people; it’s which space spending serves people.",
+   x:"Split the budget into applications (weather, mapping, communications) and exploration, and argue for different tests of value for each."},
+  {d:"biz",g:"biz",t:"Should companies be allowed to monitor employees’ productivity with software?",
+   c:"With remote and hybrid work, many firms use tools that track keystrokes, screens or time spent in apps. Employees call it surveillance; employers call it accountability.",
+   f:["Employers need some way to measure output when teams are not in one place.","Data can show where work is overloaded or processes are slow.","Clear tracking can protect honest workers from unfair judgments."],
+   a:["Activity is not output; tracking clicks rewards looking busy over doing good work.","Constant monitoring damages trust and drives good people away.","It raises privacy questions, especially on personal devices."],
+   o:"Every manager wants to know if work is getting done. The question is whether counting keystrokes tells them that, or just tells them someone was typing.",
+   x:"Shift the debate from activity to outcomes: argue for measuring deliverables and agreed goals, with any monitoring transparent and limited."},
+  {d:"soc",g:"social",t:"Should voting be compulsory?",
+   c:"Some democracies, such as Australia and Belgium, require citizens to vote, with small fines for not doing so. In India, turnout is often low in cities and among young voters.",
+   f:["Higher turnout makes results more representative of the whole population.","Parties would have to appeal to everyone, not just their core supporters.","It builds a habit of civic participation."],
+   a:["Forcing people to vote may produce uninformed or random votes.","Freedom to vote should include the freedom not to.","Enforcing it across a country of India’s size would be costly and difficult."],
+   o:"We call voting a right, but we also call it a duty. Compulsory voting asks which one matters more.",
+   x:"Point to what stops people voting today, such as being registered far from where they live, and argue those fixes might raise turnout without compulsion."},
+  {d:"tech",g:"tech",t:"Should creating a deepfake of someone without their consent be a crime?",
+   c:"AI tools can now make convincing fake videos and voices of anyone in minutes. Deepfakes have been used for fraud, harassment and political misinformation, and governments are drafting rules.",
+   f:["Non-consensual deepfakes cause real harm, from fraud to harassment, especially of women.","Clear laws deter misuse and give victims a remedy.","Trust in all video and audio erodes if fakes face no consequences."],
+   a:["Satire, parody and art also use likeness, and a broad law could chill free expression.","Most creators are anonymous or abroad, so laws are hard to enforce.","Existing laws on fraud, defamation and harassment may already cover the harm."],
+   o:"For most of history, seeing was believing. Deepfakes end that, and the question is whether the law should punish the act of faking or only the harm it causes.",
+   x:"Distinguish creation from distribution and intent: propose criminalising harmful, non-consensual sharing while protecting labelled satire."},
+  {d:"env",g:"econ",t:"Nuclear power: India’s clean-energy answer, or a risk not worth taking?",
+   c:"India needs huge amounts of electricity while cutting coal use. Nuclear power is low-carbon and runs round the clock, but is expensive, slow to build and carries safety and waste concerns.",
+   f:["It provides steady power that solar and wind cannot, without carbon emissions.","It uses little land compared with large solar or wind farms.","Newer small reactor designs promise faster, safer builds."],
+   a:["Plants take a decade or more to build, while solar can be added in months.","Accidents are rare but catastrophic, and long-term waste storage is unsolved.","Costs often overrun, and cheap solar plus storage keeps improving."],
+   o:"Every energy source has a cost; coal’s just arrives in our lungs instead of on a bill. The question is which risk we choose to manage.",
+   x:"Frame it as a portfolio: argue nuclear’s role is round-the-clock base load next to fast-growing solar and storage, not a replacement for them."},
+  {d:"edu",g:"social",t:"Should every degree include a paid, mandatory internship?",
+   c:"Internships help students find jobs, but many are unpaid and go to those with contacts. Some courses make them compulsory; others leave them optional.",
+   f:["Real work experience makes graduates far more employable.","Paying interns opens opportunities to students who cannot afford to work for free.","Industry ties help colleges keep their syllabus current."],
+   a:["There may not be enough quality internships for every student in every course.","Mandatory pay could make small firms stop offering internships at all.","Some fields, like pure sciences or arts, do not map neatly onto internships."],
+   o:"An unpaid internship is only open to students who can afford to work for free. So the question of pay is really a question of who gets a foot in the door.",
+   x:"Propose a stipend floor shared between the company and a government or college fund, so small firms are not priced out."},
+  {d:"econ",g:"econ",t:"Has digital payment made us spend more carelessly?",
+   c:"UPI made paying by phone instant and nearly free, and it now dominates everyday payments in India. Research on cashless payments suggests people feel less of the “pain of paying” when money doesn’t leave their hand.",
+   f:["Tapping a QR code feels less real than handing over cash, which encourages small impulse buys.","Easy credit-linked options and “buy now, pay later” add to spending.","Many small payments are hard to track, so budgets slip."],
+   a:["Digital payments leave a record, which makes tracking spending easier than with cash.","Spending is driven by income and habits, not the payment method.","The benefits, such as safety, inclusion and less corruption, far outweigh the risk."],
+   o:"When paying takes one tap, the friction that used to make us think twice disappears. The question is whether that’s a flaw or a feature.",
+   x:"Shift to solutions: suggest in-app spending summaries and default limits that use the same data to make people more careful, not less."},
+  {d:"soc",g:"social",t:"Should employees have a right to disconnect after work hours?",
+   c:"Phones keep work messages arriving at night and on weekends. Some countries give workers a legal right to ignore work contact outside hours, and the idea is debated in India.",
+   f:["Constant availability causes burnout and hurts health and families.","A clear rule protects junior staff who cannot say no to a boss.","Rested people are more productive during working hours."],
+   a:["Some roles, like healthcare, operations and global teams, need after-hours contact.","Laws are hard to enforce and may push work to unofficial channels.","Flexible work means some people prefer to work at odd hours."],
+   o:"The office used to have a door you walked out of. The phone removed that door, and the question is whether the law should put it back.",
+   x:"Propose agreed “response windows” and paid on-call time, instead of a blanket ban, so the rule works across different jobs."},
+  {d:"biz",g:"biz",t:"Is “Made in India” a label consumers actually care about?",
+   c:"The government promotes local manufacturing, and many brands advertise Indian origin. Yet buyers often choose on price, quality and brand, wherever the product is made.",
+   f:["National pride and trust in local brands have grown, especially among younger buyers.","Local origin can signal fresher supply, easier service and support for local jobs.","Some categories, like food and ayurveda, sell on Indianness."],
+   a:["At the till, price and quality usually beat origin.","Many “Indian” products rely on imported parts, so the label means little.","Buyers rarely check where something is made."],
+   o:"Ask a hundred people if they prefer Indian products and most will say yes. Watch them shop and price usually wins. Which one tells the truth?",
+   x:"Separate categories: argue origin matters in food, beauty and wellness, but barely in electronics, and suggest brands use it accordingly."},
+  {d:"health",g:"social",t:"Should mental-health leave be standard at every workplace and college?",
+   c:"Awareness of anxiety, depression and burnout among students and young professionals has risen. Some companies offer mental-health days; most colleges have no such policy.",
+   f:["Mental illness is as real as physical illness and deserves the same leave.","Early rest can prevent a crisis that costs far more time later.","It reduces stigma by treating mental health as normal."],
+   a:["Leave alone does not fix causes like workload or a toxic culture.","It could be misused without any proof requirement, and proof would breach privacy.","Small firms and colleges may not have the resources to cover absences."],
+   o:"We don’t ask someone with a fever to prove it’s bad enough to stay home. The question is why the mind is held to a different standard.",
+   x:"Pair leave with access to counselling and a look at workloads, so leave becomes part of a system, not a band-aid."},
+  {d:"tech",g:"tech",t:"Should social media platforms verify the age of every user?",
+   c:"Concern is growing about children on social media, from harmful content to addiction. Some countries are moving to require age checks or parental consent for minors.",
+   f:["Children are exposed to content and contact that can seriously harm them.","Platforms profit from young users and should bear the cost of protecting them.","Clear age rules support parents who struggle to enforce limits alone."],
+   a:["Verifying everyone’s age means collecting ID data, a privacy and security risk.","Determined teens will find workarounds, pushing them to less safe corners.","Rules may block teens from useful communities and information."],
+   o:"We check ages for films and driving, but not for the app a twelve-year-old spends four hours a day on. The question is how to check without building a surveillance machine.",
+   x:"Suggest privacy-preserving checks, such as verification done once by a trusted third party, plus safer default settings for teen accounts."},
+  {d:"infra",g:"econ",t:"High-speed rail or better ordinary trains: where should India spend first?",
+   c:"India is building its first high-speed rail corridor while millions travel daily on crowded regular trains. Both need enormous investment from limited funds.",
+   f:["High-speed rail can replace short flights and cut emissions on busy routes.","It brings new technology and engineering skills into the country.","It can spur development around stations and between cities."],
+   a:["The same money could add capacity, safety and comfort for far more passengers on existing lines.","High fares may make it a service for the well-off.","Land acquisition and costs tend to overrun, delaying benefits for years."],
+   o:"A rail budget is a choice about whose journey gets better first: the few who would fly, or the many who stand in the general coach.",
+   x:"Bring in freight: argue that dedicated freight corridors free up track for passenger trains, improving both without choosing one."},
+  {d:"env",g:"social",t:"Should single-use plastic be banned outright, even if prices rise?",
+   c:"India has banned several single-use plastic items, but enforcement is patchy and alternatives often cost more. Plastic waste clogs drains, landfills and rivers.",
+   f:["Plastic waste lasts centuries and harms wildlife, soil and water.","Bans create demand that makes alternatives cheaper over time.","Half-measures and voluntary targets have not worked."],
+   a:["Alternatives like paper or cloth have their own environmental costs.","Small vendors and poorer buyers bear the cost of a sudden ban.","The real problem is waste collection and recycling, not the material."],
+   o:"Plastic is cheap because its cleanup cost isn’t on the price tag. A ban puts it there, and the question is who should pay.",
+   x:"Argue for extended producer responsibility, making manufacturers pay for collection, alongside targeted bans on the hardest-to-recycle items."},
+  {d:"abstract",g:"abstract",t:"Bridges and walls",
+   c:"An abstract topic: there is no right reading. Panels want to see how you frame it, whether you give concrete examples, and whether you connect it to something real.",
+   f:["Read it as connection: trade, diplomacy, teams and technology all build bridges between people.","Walls are not always bad: privacy, boundaries and security protect what matters.","Every bridge has a wall somewhere: a firewall, a border check, a password."],
+   a:["Too many walls cut societies off from ideas and talent.","Bridges can carry harm too, like misinformation across social networks.","The real skill is knowing when to build which."],
+   o:"Every bridge connects two sides, and every wall separates them. But most of what we value, like a home, a country or a team, needs both.",
+   x:"Pick one domain, such as a company, a country or the internet, and show how the right mix of bridges and walls makes it work."},
+  {d:"econ",g:"econ",t:"Should India prioritise job creation over GDP growth?",
+   c:"India’s economy has grown fast, but many graduates struggle to find jobs matching their skills. Some economists argue growth has been capital-heavy and not job-rich enough.",
+   f:["Growth that does not create jobs leaves the young and educated behind.","Labour-intensive sectors like textiles, tourism and construction can absorb millions.","Jobs spread the gains of growth more widely than GDP alone."],
+   a:["Sustainable jobs come from growth; you cannot create one without the other.","Targeting jobs directly can lead to make-work schemes and subsidies.","Productivity growth sometimes means fewer, better-paid jobs, which is progress."],
+   o:"GDP tells us how big the economy is. A job tells a family whether they’re part of it.",
+   x:"Reject the trade-off: argue for growth led by labour-intensive sectors and small firms, measured by jobs created per unit of investment."},
+  {d:"law",g:"tech",t:"Should your personal data belong to you, to the point where you could sell it?",
+   c:"Apps collect location, habits and contacts and use them to target ads. India’s data protection law gives users some rights over their data; the debate is how far ownership should go.",
+   f:["Companies profit from our data, so we should share in the value.","Ownership would force clear consent instead of buried terms and conditions.","It gives people leverage over how their information is used."],
+   a:["Data about you is often also about others, like your contacts and conversations.","A market for personal data could push poorer people to sell their privacy cheaply.","Individual data is worth little; collective data is where value lies."],
+   o:"If a service is free, you’re the product. The question is whether you should get paid for being the product, or not be one at all.",
+   x:"Contrast ownership with rights: argue strong rights to see, correct and delete data protect people better than a market to sell it."},
+  {d:"media",g:"social",t:"Should streaming content be certified like films?",
+   c:"Films in cinemas need certification, but streaming platforms largely regulate themselves under a code of ethics. Controversies over violence, language and religious sentiment keep the debate alive.",
+   f:["The same content should face the same rules wherever it is shown.","Families need clear age ratings to choose what children watch.","Self-regulation can fail when platforms chase views."],
+   a:["Pre-certification would slow releases and invite censorship of creative work.","Streaming is chosen and paid for by adults, unlike public screenings.","Parental controls and ratings by platforms already address most concerns."],
+   o:"A cinema is a public space; a phone screen is a private one. The question is whether that difference should change the rules.",
+   x:"Separate classification from censorship: argue for mandatory, standard age ratings and warnings, without cutting content."},
+  {d:"media",g:"social",t:"Should esports be treated as a real sport?",
+   c:"Competitive gaming draws large audiences and prize money, and esports has appeared as a medal event at multi-sport games in Asia. Many still question whether gaming counts as sport.",
+   f:["It demands strategy, reflexes, teamwork and years of practice, like other sports.","Recognition brings structure, funding and protection for young players.","It is already a career and an industry, whatever we call it."],
+   a:["Sport implies physical exertion, which gaming largely lacks.","It may legitimise excessive screen time among children.","Games are owned by companies, which can change the rules or shut them down."],
+   o:"Chess is recognised as a sport in many countries, and nobody breaks a sweat playing it. So what really makes something a sport?",
+   x:"Focus on player welfare: argue recognition should come with rules on age, hours and contracts, which only recognition makes possible."},
+  {d:"edu",g:"social",t:"Should English be the default medium in Indian higher education?",
+   c:"Most professional courses in India are taught in English, and English fluency often decides placement outcomes. New policies encourage teaching in Indian languages, including in technical courses.",
+   f:["English is the language of global business, research and most jobs.","A common language lets students move between states and countries.","Most textbooks and online resources are in English."],
+   a:["Students learn concepts better in the language they think in.","English as a gatekeeper favours urban and well-off students.","Strong regional-language education can coexist with learning English."],
+   o:"A brilliant engineer who stumbles in English often loses out to an average one who doesn’t. The question is whether that’s a fair test or a hidden filter.",
+   x:"Propose bilingual teaching: concepts in the mother tongue first, with English taught deliberately alongside, so neither is sacrificed."},
+  {d:"biz",g:"biz",t:"Will remote work make big-city living unnecessary?",
+   c:"Hybrid and remote work let some professionals work from their hometowns. Yet many companies are calling staff back to offices, and big cities still hold most good jobs.",
+   f:["Remote work spreads income to smaller towns and eases city congestion.","People save on rent and gain family time.","Talent from anywhere can now reach top employers."],
+   a:["Most jobs, from factories to hospitals, cannot be done remotely.","Careers grow through mentorship and networks that happen in person.","Cities offer amenities, opportunities and energy that towns lack."],
+   o:"For a century, people moved to where the jobs were. Remote work asks whether, for some jobs, the jobs can now move to the people.",
+   x:"Point to tier-2 hubs and co-working spaces as a middle path that gives smaller cities some of the big city’s networks."},
+  {d:"edu",g:"social",t:"Is the four-year degree losing value to skills certificates?",
+   c:"Online certificates in coding, data, design and marketing promise job-ready skills in months. Some large companies have dropped degree requirements for certain roles.",
+   f:["Certificates teach current, job-specific skills faster and cheaper.","Employers increasingly test skills directly rather than ask for degrees.","They let working people upskill without leaving their jobs."],
+   a:["Degrees build foundations, thinking and networks that short courses cannot.","Most employers in India still filter on degrees.","Certificate quality varies widely and many are easy to obtain."],
+   o:"A degree says you can learn. A certificate says you’ve learned one thing. Employers are deciding which they value more.",
+   x:"Argue they are complements: a degree for depth, certificates to stay current, and suggest colleges build certificates into the degree."},
+  {d:"infra",g:"tech",t:"Electric vehicles: is India ready for them?",
+   c:"EV sales, especially two- and three-wheelers, are rising quickly in India. Charging infrastructure, battery costs and a coal-heavy grid remain open questions.",
+   f:["EVs cut urban air pollution and oil imports.","Two- and three-wheelers are well suited to electrification and are already cost-effective.","Early adoption builds a domestic battery and manufacturing industry."],
+   a:["Charging networks are thin outside big cities.","A coal-heavy grid means EVs shift emissions rather than remove them.","Battery raw materials are imported, creating new dependencies."],
+   o:"An electric scooter in Delhi is only as clean as the power plant that charged it. The question is whether we wait for a clean grid or build both at once.",
+   x:"Split by segment: argue two- and three-wheelers and buses are ready now, while private cars need more charging and grid work first."},
+  {d:"law",g:"social",t:"Should genetic test results be allowed in insurance and hiring decisions?",
+   c:"Genetic tests are cheaper than ever and can reveal risks of certain diseases. Some countries ban insurers and employers from using them; India has no specific law.",
+   f:["Insurers argue they need full risk information to price fairly.","Some jobs carry health risks that genetic information could help manage.","People already disclose family medical history, which is similar."],
+   a:["Genes are not destiny; a risk is not a diagnosis.","It would create a genetic underclass unable to get insurance or jobs.","Fear of discrimination would stop people taking tests that could save their lives."],
+   o:"You can change your habits, your skills and your city. You can’t change your genes. Should a decision about your future hang on them?",
+   x:"Argue for a clear legal ban like those in other countries, but allow voluntary disclosure where it benefits the person, such as workplace safety."},
+  {d:"soc",g:"social",t:"Should colleges ban phones in classrooms?",
+   c:"Phones keep students connected but also distracted. Some schools and countries have banned phones in classrooms; colleges mostly leave it to teachers.",
+   f:["Studies link phone presence to lower attention and learning.","Lectures work better when students engage with each other, not their screens.","A clear rule removes the burden of self-control from students."],
+   a:["College students are adults and should manage their own attention.","Phones are learning tools for notes, references and accessibility.","If lectures can’t hold attention, the problem is the lecture."],
+   o:"The phone in your pocket holds every library ever written and every distraction ever invented. The question is who should decide which one you open in class.",
+   x:"Suggest a middle path: phone-free discussion time and exams, with phones allowed for specific learning tasks the teacher sets."},
+  {d:"case",g:"case",t:"Your city has two years of water left at current use. As the city’s task force, what do you do first?",
+   c:"A case GD: the panel wants a structured plan, not opinions. Several Indian cities have faced acute water shortages, and many depend on falling groundwater.",
+   f:["Cut demand fast: fix leaks, stagger supply and price heavy use higher.","Add supply: rainwater harvesting, treated wastewater reuse and lake restoration.","Protect the vulnerable: guaranteed minimum supply for slums and hospitals."],
+   a:["Price hikes without exemptions hit the poor hardest.","Big projects like desalination or new dams take years, longer than the deadline.","Without enforcement, groundwater pumping undoes every other measure."],
+   o:"Two years is too short for a new dam and long enough to fix our leaks. So let’s split this into what we can do in two months, in a year, and over the long term.",
+   x:"Use numbers loosely but clearly: estimate how much leakage and reuse could save, and prioritise the biggest, fastest wins."},
+  {d:"tech",g:"tech",t:"Is it fair for companies to use AI to screen job applications?",
+   c:"Many recruiters use software to filter CVs and even score video interviews. It saves time with thousands of applicants, but candidates worry about hidden bias and no human ever reading their application.",
+   f:["It handles huge volumes consistently, which humans cannot.","Well-designed systems can reduce some human biases, like those about names or colleges.","Faster screening means quicker answers for candidates."],
+   a:["AI trained on past hiring can copy past bias at scale.","Candidates rarely know why they were rejected or how to appeal.","Good but unusual profiles may be filtered out by rigid criteria."],
+   o:"Most of us will be read by a machine before we’re read by a person. The question is whether that machine is fairer than the person, or just faster.",
+   x:"Propose rules: AI may shortlist but not reject alone, the criteria are disclosed, and the system is audited for bias regularly."}
+];
+
+/* ================= dates ================= */
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2,"0");
+const key = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const fromKey = k => { const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(k||""); if(!m) return null; const d=new Date(+m[1],+m[2]-1,+m[3]); return key(d)===k ? d : null; };
+const dayNo = d => Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5);
+const topicFor = d => DAILY[((dayNo(d)%DAILY.length)+DAILY.length)%DAILY.length];
+const longDate = d => d.toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long"});
+const shortDate = d => d.toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short"});
+
+let shown = new Date();
+const isToday = d => key(d)===key(new Date());
+const curTopic = () => ({id:"today-"+key(shown), t:topicFor(shown).t, cat:topicFor(shown).g});
+
+function list(el,items){ el.innerHTML=""; items.forEach(t=>{ const li=document.createElement("li"); li.textContent=t; el.appendChild(li); }); }
+function render(){
+  const T=topicFor(shown);
+  $("tTag").textContent=`${isToday(shown)?"Topic of the day · ":""}${longDate(shown)} · ${DOMAINS[T.d]}`;
+  $("tTopic").textContent=T.t;
+  $("tContext").textContent=T.c;
+  list($("tFor"),T.f); list($("tAgainst"),T.a);
+  $("tOpen").textContent=`“${T.o}”`; $("tAngle").textContent=T.x;
+  $("tMsg").textContent="";
+  renderDays();
+}
+// Today and the three days before, so a missed day can be caught up.
+function renderDays(){
+  const el=$("tDays"); el.innerHTML="";
+  for(let i=3;i>=0;i--){
+    const d=new Date(); d.setDate(d.getDate()-i);
+    const b=document.createElement("button"); b.type="button"; b.textContent=i?shortDate(d):"Today";
+    b.setAttribute("aria-pressed",String(key(d)===key(shown)));
+    b.onclick=()=>{ shown=d; render(); };
+    el.appendChild(b);
+  }
+}
+function renderStreak(){
+  let days=[]; try{ const v=JSON.parse(localStorage.getItem("yap.days")||"[]"); if(Array.isArray(v)) days=v; }catch{}
+  const done=days.includes(key(new Date()));
+  $("tStreak").textContent = done ? "✅ You’ve done a speaking rep today." : "Speaking on it counts as today’s Yap rep and keeps your streak going.";
+}
+
+/* ================= practise ================= */
+$("tSpeak").onclick=()=>window.PrepYap&&window.PrepYap.ask(curTopic());
+$("tGd").onclick=()=>{ if(!window.PrepGD||!window.PrepTabs) return; window.PrepTabs.set("gd"); window.PrepGD.use(curTopic()); window.scrollTo({top:0,behavior:"auto"}); };
+$("tShare").onclick=async()=>{
+  const u=new URL(location.href); u.search=""; u.hash=""; u.searchParams.set("day",key(shown));
+  const text=`GD topic for ${longDate(shown)}: “${topicFor(shown).t}” What’s your take?`;
+  if(navigator.share){ try{ await navigator.share({title:"Topic of the day",text,url:u.toString()}); $("tMsg").textContent="Shared."; return; }catch(e){ if(e&&e.name==="AbortError") return; } }
+  try{ await navigator.clipboard.writeText(`${text} ${u}`); $("tMsg").textContent="Link copied. Paste it to your group."; }
+  catch{ $("tMsg").textContent="Copy this link: "+u; }
+};
+
+/* ================= fresh from the news (needs a key) ================= */
+const NEWS_KEY="today.news"; let newsCtl=null;
+const GD_CATS=["abstract","biz","econ","tech","social","case"];
+const strs = (v,n) => Array.isArray(v) ? v.filter(x=>typeof x==="string"&&x.trim()).map(x=>x.trim()).slice(0,n) : [];
+function newsPrompt(){
+  const d=new Date();
+  return `Today is ${d.toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}. Search the web for news from the past seven days, in India and the world, and pick ONE story that would make a strong group-discussion (GD) topic for Indian college students of any branch (engineering, commerce, science, arts, management) preparing for campus placements.
+Choose a story with real arguments on both sides and relevance to students’ lives or careers: technology, economy, environment, business, education, health, science, law or society. Avoid election campaigning, party politics, communal or religious conflict, and graphic violence or crime.
+Write the GD topic as a debatable question or statement, not a headline. In the context, state only facts your sources support, with when it happened; say "around" for approximate figures and never invent numbers. Write plain English for a student.
+Return JSON only:
+{"topic":"the GD topic","domain":"one or two words","gd_cat":"one of ${GD_CATS.join("|")}","headline":"the news story in one line","context":"2 to 3 sentences: what happened and why it matters","for":["3 points in favour"],"against":["3 points against"],"opener":"a strong first line for the GD","angle":"one angle most participants will miss","sources":[{"title":"","url":""}]}`;
+}
+function readNews(){ try{ const v=JSON.parse(localStorage.getItem(NEWS_KEY)||"null"); return v&&v.date===key(new Date())&&v.data ? v : null; }catch{ return null; } }
+function renderNews(n){
+  const o=$("tNewsOut"); o.innerHTML="";
+  const v=n.data, add=(tag,cls,text)=>{ const e=document.createElement(tag); if(cls) e.className=cls; e.textContent=text; o.appendChild(e); return e; };
+  const meta=add("p","hint",`${v.domain?v.domain+" · ":""}found by ${n.via}${v.headline?" · "+v.headline:""}`);
+  meta.style.marginTop="12px";
+  add("div","news-topic",v.topic);
+  if(v.context) add("p","",v.context).style.maxWidth="62ch";
+  const sides=document.createElement("div"); sides.className="sides brief";
+  [["For",strs(v.for,4)],["Against",strs(v.against,4)]].forEach(([h,items])=>{ if(!items.length) return; const c=document.createElement("div"), hh=document.createElement("h3"), ul=document.createElement("ul"); hh.textContent=h; list(ul,items); c.append(hh,ul); sides.appendChild(c); });
+  if(sides.children.length) o.appendChild(sides);
+  [["Open with",v.opener&&`“${v.opener}”`],["Stand out with",v.angle]].forEach(([h,t])=>{ if(!t) return; const c=document.createElement("div"), b=document.createElement("b"), d=document.createElement("div"); c.className="callout"; b.textContent=h; d.textContent=t; c.append(b,d); o.appendChild(c); });
+  const safe=window.PrepAI.safeUrl, seen=new Set(), src=[];
+  [...(Array.isArray(v.sources)?v.sources:[]),...(n.found||[])].forEach(s=>{ const u=s&&safe(s.url); if(u&&!seen.has(u)&&src.length<5){ seen.add(u); src.push({title:String(s.title||u),url:u}); } });
+  if(src.length){
+    const b=document.createElement("b"); b.textContent="Sources"; b.style.cssText="display:block;font-size:14px;color:var(--muted);margin-top:14px"; o.appendChild(b);
+    const ul=document.createElement("ul"); ul.className="sources";
+    src.forEach(s=>{ const li=document.createElement("li"), a=document.createElement("a"); a.href=s.url; a.target="_blank"; a.rel="noopener noreferrer"; a.textContent=s.title; li.appendChild(a); ul.appendChild(li); });
+    o.appendChild(ul);
+  }
+  const act=document.createElement("div"); act.className="actions"; act.style.marginTop="14px";
+  const sp=document.createElement("button"); sp.type="button"; sp.className="btn brass small"; sp.textContent="Speak on it for 60 s";
+  sp.onclick=()=>window.PrepYap.ask({id:"news-"+n.date, t:v.topic});
+  const gd=document.createElement("button"); gd.type="button"; gd.className="btn ghost small"; gd.textContent="Take it to the GD Room";
+  gd.onclick=()=>{ window.PrepTabs.set("gd"); window.PrepGD.use({id:"news-"+n.date, t:v.topic, cat:GD_CATS.includes(v.gd_cat)?v.gd_cat:"social"}); window.scrollTo({top:0,behavior:"auto"}); };
+  act.append(sp,gd); o.appendChild(act);
+  $("tNewsBtn").textContent="Find a different story";
+}
+function newsStatus(text){ const o=$("tNewsOut"); o.innerHTML=""; const p=document.createElement("p"); p.className="status"; p.textContent=text; p.style.marginTop="12px"; o.appendChild(p); }
+async function findNews(){
+  const AI=window.PrepAI;
+  if(!AI||!AI.anyReady()){ newsStatus("Add a Claude or Gemini key in AI settings at the top of the page, then try again."); $("settings").open=true; $("settings").scrollIntoView({behavior:"auto",block:"start"}); return; }
+  if(newsCtl) newsCtl.abort();
+  const ctl=newsCtl=new AbortController(); $("tNewsBtn").disabled=true;
+  newsStatus("Searching this week’s news. This can take up to a minute…");
+  try{
+    const r=await AI.news(newsPrompt(),ctl.signal);
+    if(ctl!==newsCtl) return;
+    const v=r.data||{};
+    if(typeof v.topic!=="string"||!v.topic.trim()) throw {code:"bad_json",provider:AI.provider()};
+    const n={date:key(new Date()), via:r.via, found:r.found, data:{...v, topic:v.topic.trim(), context:typeof v.context==="string"?v.context:"", headline:typeof v.headline==="string"?v.headline:"", domain:typeof v.domain==="string"?v.domain:"", opener:typeof v.opener==="string"?v.opener:"", angle:typeof v.angle==="string"?v.angle:""}};
+    try{ localStorage.setItem(NEWS_KEY,JSON.stringify(n)); }catch{}
+    renderNews(n);
+  }catch(e){
+    if(ctl!==newsCtl) return;
+    const cached=readNews(); if(cached) renderNews(cached); else $("tNewsOut").innerHTML="";
+    const p=document.createElement("p"); p.className="status"; p.style.marginTop="12px";
+    p.textContent=AI.error(e)+(e&&e.provider==="claude"&&e.code===400?" If web search is turned off for your organization, an admin can enable it in the Claude Console’s privacy settings.":"");
+    $("tNewsOut").prepend(p);
+  }finally{ if(ctl===newsCtl){ newsCtl=null; $("tNewsBtn").disabled=false; } }
+}
+$("tNewsBtn").onclick=findNews;
+
+/* ================= wire up ================= */
+const linkedDay=fromKey(new URLSearchParams(location.search).get("day"));
+if(linkedDay && linkedDay<=new Date()) shown=linkedDay;
+render(); renderStreak();
+const cached=readNews(); if(cached) renderNews(cached);
+document.addEventListener("app:leave",renderStreak);
+$("tabToday").addEventListener("click",renderStreak);
+if(linkedDay && window.PrepTabs) window.PrepTabs.set("today",false);
 })();
 </script>
 </body>

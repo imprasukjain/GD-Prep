@@ -1,9 +1,18 @@
 # Placement Prep One-Stop
 
-Speaking practice in a single static page: no backend, no database, no login. It has two modes, switched with the tabs at the top. It always opens in the light theme; the 🌙 Dark button in the header switches to dark, and the page remembers your choice on that device.
+Speaking practice in a single static page: no backend, no database, no login. It has three tabs at the top. It always opens in the light theme; the 🌙 Dark button in the header switches to dark, and the page remembers your choice on that device.
 
+- **Today:** one group-discussion topic a day for students of every branch, with a two-minute brief.
 - **GD Room:** group discussion practice for MBA placements, with optional Gemini feedback.
 - **Yap: daily speaking** (opens by default): speaking practice for MBA placement interviews, scored entirely in the browser. No AI and no key. If you switch to GD Room, the page remembers that on your device.
+
+## Today: a GD topic a day
+
+- **Topic of the day:** the same topic for everyone on a given date, picked from 31 built-in topics across tech and AI, environment and energy, economy and jobs, education and careers, health, science and space, business and work, society, engineering and infrastructure, law, media, a case GD and an abstract topic. Consecutive days land on different domains.
+- **Two-minute brief:** a short context, three points for and three against, a line to open with, and an angle most participants miss. It's built into the page, so it works with no key.
+- **Practise it:** *Speak on it for 60 s* opens the topic in Yap (it counts toward the streak). *Take it to the GD Room* seats you at the table with that topic. *Share today's topic* copies a link like `?day=2026-12-17` that opens that day's topic.
+- **Catch up:** buttons for the previous three days.
+- **Fresh from the news (optional, needs a key):** your AI searches the past week's news, picks one story worth a GD (no party politics, communal conflict or graphic crime) and writes the same kind of brief, with sources. Claude uses its server-side web search tool; Gemini uses Google Search grounding. The result is kept in this browser until the next day. With Claude, web search must be allowed for your organization in the Claude Console.
 
 ## Yap: daily speaking
 
